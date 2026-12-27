@@ -1,23 +1,21 @@
 #!/usr/bin/env node
 // Deal radar scanner.
-// Pulls new raises from public sources and merges them into data/deals.json, which the site serves.
-// The "Daily scan" GitHub Action runs this every morning and commits the result.
+// Pulls new startup raises from public sources and merges them into data/deals.json, which the site
+// serves. The "Daily scan" GitHub Action runs this every morning and commits the result.
 //
 //   node scanner/scan.mjs               scan the last 7 days from every source
 //   node scanner/scan.mjs --days 14     wider window
-//   node scanner/scan.mjs --only sec    one source: sec | news
+//   node scanner/scan.mjs --only news   one source: news | crunchbase
 //
 // Behind an HTTPS proxy run with NODE_USE_ENV_PROXY=1 (Node 22.21 or later).
 //
 // Sources
-//   sec   SEC EDGAR Form D notices. A private company selling securities under Reg D must file one
-//         within 15 days of its first sale. The filing gives the amount sold so far and the amount
-//         still unsold, so it is the one public source that shows a round is still open.
-//   news  Funding headlines from public RSS feeds.
+//   news        Funding headlines from Google News searches and startup-press RSS feeds.
+//   crunchbase  Funding rounds from the Crunchbase API. Runs only when CRUNCHBASE_API_KEY is set
+//               (a paid Crunchbase API plan).
 //
-// Crunchbase, PitchBook and LinkedIn are not scanned: Crunchbase and PitchBook sell their data
-// under licence, and LinkedIn's terms forbid automated collection. See addCrunchbase() below
-// for where a licensed Crunchbase API key would plug in.
+// LinkedIn is not scanned here: the site's Scan button does that on demand (see api/linkedin.js),
+// so it only spends API credits when someone clicks it.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,7 +27,7 @@ const DAYS = Number(opt('days', 7));
 const ONLY = opt('only', '');
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'deals.json');
 const KEEP_DAYS = 45;                 // deals older than this drop off the list
-// The SEC asks automated clients to identify themselves; set SCAN_USER_AGENT to "Name email".
+// Sent as the User-Agent on every request; override with SCAN_USER_AGENT.
 const UA = process.env.SCAN_USER_AGENT || 'deal-radar-scanner/1.0';
 const NOW = new Date();
 
@@ -52,20 +50,6 @@ async function get(url, tries = 3) {
   return { status: 0, text: '' };
 }
 
-// Run `fn` over `items`, `n` at a time, with a pause between starts (SEC allows 10 requests/s).
-async function pool(items, n, gapMs, fn) {
-  const out = new Array(items.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: n }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i], i);
-      await sleep(gapMs);
-    }
-  }));
-  return out;
-}
-
 const decode = (s) => String(s ?? '')
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
@@ -86,113 +70,26 @@ export function slug(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 }
 
-// ---------------------------------------------------------------- scoring
-// How early and how reachable a round looks to an angel. Each point has a stated reason.
-export function score(d) {
-  let s = 0; const why = [];
-  const add = (n, text) => { s += n; why.push(text); };
-  if (d.open) add(30, 'Round still open');
-  if (d.open && d.target && d.remaining / d.target > 0.5) add(5, 'More than half still unsold');
-  if (d.stage === 'Pre-seed') add(25, 'Pre-seed size'); else if (d.stage === 'Seed') add(22, 'Seed size'); else if (d.stage === 'Series A') add(8, 'Series A');
-  const age = daysAgo(d.date);
-  if (age <= 3) add(20, 'Surfaced in the last 3 days'); else if (age <= 7) add(12, 'Surfaced this week'); else if (age <= 14) add(6, 'Surfaced in the last 2 weeks');
-  if (d.firstSale && daysAgo(d.firstSale) <= 21) add(10, 'First money in under 3 weeks ago');
-  if (d.yearInc && d.yearInc >= NOW.getUTCFullYear() - 2) add(8, 'Company under 3 years old');
-  if ((d.sources || []).length > 1) add(6, 'Seen in more than one source');
-  return { score: Math.min(100, s), why };
-}
-
 const stageFromAmount = (usd) => !usd ? '' : usd <= 1.5e6 ? 'Pre-seed' : usd <= 6e6 ? 'Seed' : usd <= 30e6 ? 'Series A' : 'Later';
 
-// ---------------------------------------------------------------- SEC Form D
-const SEC = 'https://www.sec.gov/Archives/';
-const SKIP_INDUSTRY = /pooled investment|reits|residential|commercial$|other real estate|construction|oil and gas|coal|investing|commercial banking|investment banking|insurance|lodging|restaurants|tourism|airlines|electric utilities/i;
-const SKIP_NAME = /\b(fund|spv|reit|trust|bancorp|bank|holdings?|partners|properties|realty|ventures?|capital|opportunity|l\.?p\.?|llc)\b/i;
-
-async function formDIndex(day) {
-  const y = day.getUTCFullYear(), q = Math.floor(day.getUTCMonth() / 3) + 1;
-  const { status, text } = await get(`${SEC}edgar/daily-index/${y}/QTR${q}/form.${iso(day).replace(/-/g, '')}.idx`);
-  if (status !== 200) return [];
-  const rows = [];
-  for (const line of text.split('\n')) {
-    const m = line.match(/^(D|D\/A)\s{2,}(.+?)\s{2,}(\d+)\s+(\d{8})\s+(edgar\/data\/\S+)\s*$/);
-    if (m) rows.push({ form: m[1], name: m[2].trim(), cik: m[3], filed: `${m[4].slice(0, 4)}-${m[4].slice(4, 6)}-${m[4].slice(6)}`, file: m[5] });
-  }
-  return rows;
-}
-
-function parseFormD(xml, row) {
-  const issuer = tag(xml, 'primaryIssuer');
-  const offering = tag(xml, 'offeringData');
-  const num = (s) => { const n = Number(String(s).replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? n : 0; };
-  const sold = num(tag(offering, 'totalAmountSold'));
-  const targetRaw = tag(offering, 'totalOfferingAmount');
-  const target = /indefinite/i.test(targetRaw) ? 0 : num(targetRaw);
-  const remaining = target ? Math.max(0, target - sold) : 0;
-  const yearInc = Number(tag(tag(issuer, 'yearOfInc'), 'value')) || 0;
-  const people = tags(xml, 'relatedPersonInfo').slice(0, 5).map((p) => ({
-    name: titleCase([tag(p, 'firstName'), tag(p, 'lastName')].filter(Boolean).join(' ')),
-    role: tags(p, 'relationship').map(decode).join(', '),
-  })).filter((p) => p.name);
-  const name = titleCase(tag(issuer, 'entityName') || row.name);
-  const city = titleCase(tag(issuer, 'city'));
-  const code = tag(issuer, 'stateOrCountry');                       // US state code, or a letter-digit code for other countries
-  const state = /^[A-Z]{2}$/.test(code) ? code : titleCase(tag(issuer, 'stateOrCountryDescription'));
-  const folder = row.file.replace(/\.txt$/, '').replace(/-/g, '');
-  return {
-    id: slug(name), name,
-    sources: ['sec'], date: row.filed,
-    stage: stageFromAmount(target || sold), stageInferred: true,
-    amount: sold, target, remaining, currency: 'USD',
-    open: remaining > 0 || (!target && /indefinite/i.test(targetRaw)),
-    firstSale: tag(tag(offering, 'dateOfFirstSale'), 'value'),
-    sector: tag(offering, 'industryGroupType').replace(/^Other$/, ''),
-    location: [city, state].filter(Boolean).join(', '),
-    yearInc, entityType: tag(issuer, 'entityType'),
-    investorCount: Number(tag(offering, 'totalNumberAlreadyInvested')) || 0,
-    minInvestment: num(tag(offering, 'minimumInvestmentAccepted')),
-    amendment: row.form === 'D/A',
-    people,
-    links: [{ label: 'SEC filing', url: `https://www.sec.gov/Archives/${folder}/` }],
-  };
-}
-
-function looksLikeStartup(d) {
-  if (!/^corporation$/i.test(d.entityType)) return false;         // funds and property deals file as LLCs and LPs
-  if (SKIP_INDUSTRY.test(d.sector) || SKIP_NAME.test(d.name)) return false;
-  if (d.yearInc && d.yearInc < NOW.getUTCFullYear() - 7) return false;
-  const size = d.target || d.amount;
-  if (!size || size < 250e3 || size > 40e6) return false;
-  return true;
-}
-
-async function scanSEC() {
-  const days = [];
-  for (let i = 0; i <= DAYS; i++) days.push(new Date(NOW - i * 864e5));
-  const rows = (await pool(days, 2, 200, formDIndex)).flat();
-  console.error(`sec: ${rows.length} Form D filings in ${DAYS} days`);
-  let failed = 0;
-  const deals = await pool(rows, 4, 400, async (row) => {       // 4 workers x 400 ms pause keeps this under 10 requests/s
-    const folder = row.file.replace(/\.txt$/, '').replace(/-/g, '');
-    const { status, text } = await get(`${SEC}${folder}/primary_doc.xml`);
-    if (status !== 200) { failed++; return null; }
-    return parseFormD(text, row);
-  });
-  const kept = deals.filter((d) => d && looksLikeStartup(d));
-  console.error(`sec: ${kept.length} look like startup rounds (${failed} filings unreadable)`);
-  return kept;
-}
-
 // ---------------------------------------------------------------- funding news
+const gnews = (q) => ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:7d') + '&hl=en-US&gl=US&ceid=US:en'];
 const FEEDS = [
-  ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent('"raises" ("pre-seed" OR "seed round" OR "seed funding") when:7d') + '&hl=en-US&gl=US&ceid=US:en'],
-  ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent('startup ("raises" OR "secures" OR "closes") "Series A" when:7d') + '&hl=en-US&gl=US&ceid=US:en'],
-  ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent('site:finsmes.com (seed OR "pre-seed" OR "Series A") when:7d') + '&hl=en-US&gl=US&ceid=US:en'],
-  ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent('site:techcrunch.com OR site:tech.eu OR site:eu-startups.com raises (seed OR "pre-seed") when:7d') + '&hl=en-US&gl=US&ceid=US:en'],
+  gnews('"raises" ("pre-seed" OR "seed round" OR "seed funding")'),
+  gnews('startup ("raises" OR "secures" OR "closes") "Series A"'),
+  gnews('startup ("secures" OR "closes" OR "lands" OR "bags") ("pre-seed" OR "seed")'),
+  gnews('("emerges from stealth" OR "launches with" OR "comes out of stealth") ("seed" OR "pre-seed" OR "funding")'),
+  gnews('"angel round" OR "angel funding" startup raises'),
+  gnews('"raises" "seed" (AI OR fintech OR "climate tech" OR healthtech OR robotics OR cybersecurity)'),
+  gnews('site:finsmes.com (seed OR "pre-seed" OR "Series A")'),
+  gnews('site:techcrunch.com OR site:venturebeat.com OR site:axios.com raises (seed OR "pre-seed" OR "Series A")'),
+  gnews('site:tech.eu OR site:eu-startups.com OR site:sifted.eu raises (seed OR "pre-seed")'),
+  gnews('site:techinasia.com OR site:inc42.com OR site:techcabal.com OR site:wamda.com raises (seed OR "pre-seed")'),
+  gnews('site:prnewswire.com OR site:businesswire.com OR site:globenewswire.com "seed funding" OR "pre-seed" raises'),
   ['TechCrunch', 'https://techcrunch.com/category/startups/feed/'],
   ['Crunchbase News', 'https://news.crunchbase.com/feed/'],
 ];
-const VERB = '(?:raises|raised|secures|secured|closes|closed|lands|landed|nabs|bags|snags|scores|banks|gets|receives|received|completes|announces|picks up|pulls in|brings in|hauls in)';
+const VERB = '(?:raises|raised|secures|secured|closes|closed|lands|landed|nabs|bags|snags|scores|banks|gets|receives|received|completes|announces|picks up|pulls in|brings in|hauls in|emerges from stealth with|comes out of stealth with|exits stealth with|launches with|debuts with)';
 const HEADLINE = new RegExp(`^(.{2,70}?)\\s+${VERB}\\s+(.*)$`, 'i');
 const MONEY = /([$€£])\s?([\d][\d.,]*)\s?(k|thousand|m|mn|mm|million|b|bn|billion)?\b/i;
 
@@ -207,7 +104,7 @@ export function parseHeadline(title) {
   if (/^(k|thousand)$/.test(unit)) amount *= 1e3; else if (/^(m|mn|mm|million)$/.test(unit)) amount *= 1e6; else if (/^(b|bn|billion)$/.test(unit)) amount *= 1e9;
   if (!Number.isFinite(amount) || amount < 50e3) return null;
   // "AI startup Acme Robotics" -> "Acme Robotics": keep the trailing run of capitalised words.
-  const GENERIC = /^(startup|start-up|platform|company|firm|app|maker|developer|provider|venture|spinout|spin-off|unicorn|lab|studio|fintech|healthtech|biotech|edtech|proptech|insurtech|agritech|deeptech)$/i;
+  const GENERIC = /^(startup|start-up|platform|company|firm|app|maker|developer|provider|venture|spinout|spin-off|unicorn|lab|studio|[a-z]{2,8}tech)$/i;
   let name = m[1].replace(/^.*?:\s+/, '').replace(/,.*$/, '')
     .replace(/\s+(launches|unveils|emerges|debuts|exits|comes out|officially|has|just|quietly)\b.*$/i, '')   // "Acme Launches X and" raises
     .replace(/^.*\b[\w.]+-(based|backed|founded|led|born|focused|powered|native|inspired)\s+/i, '')                // "London-based", "YC-backed"
@@ -245,7 +142,7 @@ async function scanNews() {
       deals.push({
         id: slug(h.name), name: h.name, sources: ['news'], date,
         stage: h.stage, stageInferred: h.stageInferred,
-        amount: h.amount, currency: h.currency, target: 0, remaining: 0, open: false,
+        amount: h.amount, currency: h.currency,
         investors: h.investors, summary: title.replace(/\s+[-|–—]\s+[^-|–—]{2,40}$/, ''),
         links: [{ label: tag(item, 'source') || label, url: link }],
       });
@@ -257,49 +154,92 @@ async function scanNews() {
   return deals;
 }
 
-// Where a licensed Crunchbase key would plug in (api.crunchbase.com/api/v4/searches/funding_rounds,
-// header X-cb-user-key). Return deals in the same shape with sources: ['crunchbase'].
-async function addCrunchbase() { return []; }
+// ---------------------------------------------------------------- Crunchbase
+// Needs a paid Crunchbase API key in CRUNCHBASE_API_KEY. Written from Crunchbase's v4 API reference
+// and not yet run against a live key: check the first run's log.
+const CB_STAGE = { pre_seed: 'Pre-seed', seed: 'Seed', angel: 'Seed', series_a: 'Series A' };
+async function scanCrunchbase() {
+  const key = process.env.CRUNCHBASE_API_KEY;
+  if (!key) { console.error('crunchbase: skipped, no CRUNCHBASE_API_KEY'); return []; }
+  const since = iso(new Date(NOW - DAYS * 864e5));
+  let res;
+  try {
+    res = await fetch('https://api.crunchbase.com/api/v4/searches/funding_rounds', {
+      method: 'POST',
+      headers: { 'X-cb-user-key': key, 'Content-Type': 'application/json', 'User-Agent': UA },
+      signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({
+        field_ids: ['identifier', 'announced_on', 'investment_type', 'money_raised', 'funded_organization_identifier', 'funded_organization_location', 'funded_organization_description', 'lead_investor_identifiers'],
+        query: [
+          { type: 'predicate', field_id: 'announced_on', operator_id: 'gte', values: [since] },
+          { type: 'predicate', field_id: 'investment_type', operator_id: 'includes', values: Object.keys(CB_STAGE) },
+        ],
+        order: [{ field_id: 'announced_on', sort: 'desc' }],
+        limit: 200,
+      }),
+    });
+  } catch (e) { console.error(`crunchbase: unavailable (${e.message})`); return []; }
+  if (!res.ok) { console.error(`crunchbase: request refused (${res.status})`); return []; }
+  const body = await res.json().catch(() => ({}));
+  const deals = [];
+  for (const e of body.entities || []) {
+    const p = e.properties || {};
+    const org = p.funded_organization_identifier || {};
+    if (!org.value || !/^\d{4}-\d\d-\d\d$/.test(p.announced_on || '')) continue;
+    const money = p.money_raised || {};
+    deals.push({
+      id: slug(org.value), name: org.value, sources: ['crunchbase'], date: p.announced_on,
+      stage: CB_STAGE[p.investment_type] || '', stageInferred: false,
+      amount: Number(money.value) || 0, currency: money.currency || 'USD',
+      investors: (p.lead_investor_identifiers || []).map((i) => i.value).filter(Boolean).join(', '),
+      location: (p.funded_organization_location || []).map((l) => l.value).filter(Boolean).slice(0, 2).join(', '),
+      summary: p.funded_organization_description || '',
+      links: org.permalink ? [{ label: 'Crunchbase', url: `https://www.crunchbase.com/organization/${org.permalink}` }] : [],
+    });
+  }
+  console.error(`crunchbase: ${deals.length} funding rounds`);
+  return deals;
+}
 
 // ---------------------------------------------------------------- merge and write
+// The same company seen twice becomes one row. Crunchbase's structured facts beat a headline's guesses.
 function merge(all) {
   const byId = new Map();
-  for (const d of all.sort((a, b) => a.date.localeCompare(b.date))) {
-    if (!d.id) continue;
+  // Rows from the retired SEC source are dropped when an older data file still holds them.
+  for (const d of all.filter((x) => x.id && !x.sources.includes('sec')).sort((a, b) => a.date.localeCompare(b.date))) {
     const prev = byId.get(d.id);
     if (!prev) { byId.set(d.id, d); continue; }
-    const sec = [d, prev].find((x) => x.sources.includes('sec'));       // filing facts win over headline guesses
-    const other = sec === d ? prev : d;
-    const links = [...prev.links, ...d.links].filter((l, i, a) => a.findIndex((x) => x.url === l.url) === i).slice(0, 6);
+    const base = prev.sources.includes('crunchbase') && !d.sources.includes('crunchbase') ? prev : d;
+    const other = base === d ? prev : d;
+    const links = [...base.links, ...other.links].filter((l, i, a) => a.findIndex((x) => x.url === l.url) === i).slice(0, 6);
     byId.set(d.id, {
-      ...other, ...(sec || d),
-      stage: other.stageInferred === false ? other.stage : (sec || d).stage,
-      stageInferred: other.stageInferred === false ? false : (sec || d).stageInferred,
-      summary: prev.summary || d.summary || '', investors: prev.investors || d.investors || '',
+      ...other, ...base,
+      stage: base.stageInferred && other.stage && !other.stageInferred ? other.stage : base.stage,
+      stageInferred: base.stageInferred && !(other.stage && !other.stageInferred),
+      summary: base.summary || other.summary || '', investors: base.investors || other.investors || '',
+      location: base.location || other.location || '',
       sources: [...new Set([...prev.sources, ...d.sources])], links,
       date: d.date > prev.date ? d.date : prev.date,
     });
   }
-  return [...byId.values()].map((d) => ({ ...d, ...score(d) }));
+  return [...byId.values()];
 }
 
 async function main() {
   const found = [];
-  if (!ONLY || ONLY === 'sec') found.push(...await scanSEC());
   if (!ONLY || ONLY === 'news') found.push(...await scanNews());
-  found.push(...await addCrunchbase());
+  if (!ONLY || ONLY === 'crunchbase') found.push(...await scanCrunchbase());
   // Keep what earlier scans found, so a company stays listed after it leaves today's window.
   let old = [];
   try { old = JSON.parse(await readFile(DATA, 'utf8')).deals || []; } catch { /* first run */ }
   const deals = merge([...old, ...found])
     .filter((d) => daysAgo(d.date) <= KEEP_DAYS)
-    .map(({ score: _s, why: _w, ...d }) => d)                       // the site scores deals itself, by today's date
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
   await mkdir(path.dirname(DATA), { recursive: true });
   // One deal per line, so each day's commit shows only the companies that changed.
   await writeFile(DATA, `{"scannedAt":${JSON.stringify(NOW.toISOString())},"deals":[\n${deals.map((d) => JSON.stringify(d)).join(',\n')}\n]}\n`);
   const fresh = deals.length - old.filter((o) => deals.some((d) => d.id === o.id)).length;
-  console.error(`done: ${found.length} found, ${fresh} new, ${deals.length} listed, ${deals.filter((d) => d.open).length} still open -> ${DATA}`);
+  console.error(`done: ${found.length} found, ${fresh} new, ${deals.length} listed -> ${DATA}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(1); });

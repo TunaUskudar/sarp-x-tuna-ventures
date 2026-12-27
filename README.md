@@ -1,16 +1,16 @@
 # Deal radar
 
-A private deal-flow tracker for angel investing. It lists new startup rounds, ranks them by how
-early they are, and shows which rounds still have unsold allocation. The team shares a pipeline
-status and notes on each company.
+A private deal-flow tracker for angel investing. It lists new pre-seed, seed and Series A rounds,
+ranks them by how early they are, and lets the team share a pipeline status and notes on each company.
 
 ## Where the deals come from
 
 | Source | How |
 |---|---|
-| SEC Form D | The notice a private company files within 15 days of first taking money in a round. It states the amount sold and the amount left, so it shows when a round is still open. |
-| Funding news | Headlines from Google News, TechCrunch and Crunchbase News. Company, amount and stage are read from the headline. |
-| Crunchbase, PitchBook, LinkedIn | Not scanned. Each deal has a one-click lookup on each. `addCrunchbase()` in `scanner/scan.mjs` is where a licensed Crunchbase API key would plug in. |
+| Funding news | Scanned daily. Headlines from Google News searches across the startup press, plus the TechCrunch and Crunchbase News feeds. Company, amount and stage are read from the headline. |
+| LinkedIn | On demand. The **Scan LinkedIn** button on the site searches job posts for founding roles through [linkedinscraperapi.com](https://linkedinscraperapi.com). It runs only on a click: one API request per role, three roles at most. |
+| Crunchbase | Optional. With a paid Crunchbase API key the daily scan also pulls funding rounds. Without one, each deal has a one-click Crunchbase search. |
+| PitchBook | Not scanned (subscription data, no public feed). Each deal has a one-click profile search. |
 
 The **Daily scan** GitHub Action runs `scanner/scan.mjs` every morning and commits
 `data/deals.json`. Vercel redeploys on that commit. Companies stay listed for 45 days.
@@ -21,7 +21,8 @@ The **Daily scan** GitHub Action runs `scanner/scan.mjs` every morning and commi
 public/index.html     the site (one page, no build step)
 api/deals.js          GET the deal list
 api/tracking.js       GET and POST pipeline status and notes
-lib/                  passcode check and the Redis client
+api/linkedin.js       the on-demand LinkedIn scan
+lib/                  passcode check, the Redis client and company-name ids
 data/deals.json       what the scanner found; not served as a static file
 scanner/scan.mjs      the scanner
 scripts/dev.mjs       local preview server
@@ -35,7 +36,9 @@ scripts/dev.mjs       local preview server
 3. To share the pipeline between people, open the project's **Storage** tab and add **Upstash for Redis**.
    It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without it each person's status and notes stay in
    their own browser.
-4. Redeploy so the variables take effect.
+4. For the LinkedIn scan, get an API key at linkedinscraperapi.com and add it as `LINKEDIN_API_KEY`.
+   Without it the Scan button stays off. With Redis connected, what a scan finds is shared with the team.
+5. Redeploy so the variables take effect.
 
 On Vercel's Hobby plan a private repository deploys only commits authored by the account owner. The
 daily scan commits as the repository owner for that reason. A collaborator's commits need the owner to
@@ -47,8 +50,9 @@ merge them with a merge commit, or a Pro plan.
 node scanner/scan.mjs --days 7
 ```
 
-The SEC asks automated clients to identify themselves. Set a repository variable named
-`SCAN_USER_AGENT` to `Your Name you@example.com` (Settings > Secrets and variables > Actions > Variables).
+To add Crunchbase, save the API key as a repository secret named `CRUNCHBASE_API_KEY`
+(Settings > Secrets and variables > Actions > Secrets). That adapter was written from Crunchbase's
+API reference and has not been run against a live key, so read the first run's log.
 
 ## Local preview
 

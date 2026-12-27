@@ -19,12 +19,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Scan SEC Form D filings and funding news
+      - name: Scan funding news and Crunchbase
         run: node scanner/scan.mjs --days 5
         env:
-          # The SEC asks automated clients to identify themselves. Set a repository variable
-          # named SCAN_USER_AGENT to "Your Name you@example.com" (Settings > Variables).
-          SCAN_USER_AGENT: ${{ vars.SCAN_USER_AGENT }}
+          # Optional. With a paid Crunchbase API key saved as a repository secret, the scan also
+          # pulls Crunchbase funding rounds. Without it that source is skipped.
+          CRUNCHBASE_API_KEY: ${{ secrets.CRUNCHBASE_API_KEY }}
       - name: Commit the new deals
         run: |
           # Commit as the repository owner: on Vercel's Hobby plan only the owner's commits deploy.
