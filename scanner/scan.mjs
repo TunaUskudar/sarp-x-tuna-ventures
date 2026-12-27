@@ -10,7 +10,8 @@
 // Behind an HTTPS proxy run with NODE_USE_ENV_PROXY=1 (Node 22.21 or later).
 //
 // Sources
-//   news        Funding headlines from Google News searches and startup-press RSS feeds.
+//   news        Funding headlines from a few hundred Google News searches (by round, sector, region and
+//               outlet) and from startup-press feeds. See scanner/news.mjs.
 //   crunchbase  Funding rounds from the Crunchbase API. Runs only when CRUNCHBASE_API_KEY is set
 //               (a paid Crunchbase API plan).
 //
@@ -18,6 +19,8 @@
 // so it only spends API credits when someone clicks it.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { slug } from '../lib/slug.js';
+import { FEEDS, searches, parseHeadline, tidyInvestors } from './news.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,95 +65,51 @@ const tags = (xml, name) => [...xml.matchAll(new RegExp(`<${name}(?:\\s[^>]*)?>(
 const titleCase = (s) => /[a-z]/.test(s) ? s : s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
   .replace(/\b(Ai|Llc|Usa|Us|Io|Hq|Ii|Iii|Iv)\b/g, (w) => w.toUpperCase());
 
-// A stable id for a company name, so the same company from two sources lands on one row.
-export function slug(name) {
-  return String(name).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[,.]?\s+(inc|incorporated|corp|corporation|co|company|ltd|limited|llc|plc|pbc|gmbh|sas|bv|ab)\.?$/i, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-}
-
-const stageFromAmount = (usd) => !usd ? '' : usd <= 1.5e6 ? 'Pre-seed' : usd <= 6e6 ? 'Seed' : usd <= 30e6 ? 'Series A' : 'Later';
-
 // ---------------------------------------------------------------- funding news
-const gnews = (q) => ['Google News', 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:7d') + '&hl=en-US&gl=US&ceid=US:en'];
-const FEEDS = [
-  gnews('"raises" ("pre-seed" OR "seed round" OR "seed funding")'),
-  gnews('startup ("raises" OR "secures" OR "closes") "Series A"'),
-  gnews('startup ("secures" OR "closes" OR "lands" OR "bags") ("pre-seed" OR "seed")'),
-  gnews('("emerges from stealth" OR "launches with" OR "comes out of stealth") ("seed" OR "pre-seed" OR "funding")'),
-  gnews('"angel round" OR "angel funding" startup raises'),
-  gnews('"raises" "seed" (AI OR fintech OR "climate tech" OR healthtech OR robotics OR cybersecurity)'),
-  gnews('site:finsmes.com (seed OR "pre-seed" OR "Series A")'),
-  gnews('site:techcrunch.com OR site:venturebeat.com OR site:axios.com raises (seed OR "pre-seed" OR "Series A")'),
-  gnews('site:tech.eu OR site:eu-startups.com OR site:sifted.eu raises (seed OR "pre-seed")'),
-  gnews('site:techinasia.com OR site:inc42.com OR site:techcabal.com OR site:wamda.com raises (seed OR "pre-seed")'),
-  gnews('site:prnewswire.com OR site:businesswire.com OR site:globenewswire.com "seed funding" OR "pre-seed" raises'),
-  ['TechCrunch', 'https://techcrunch.com/category/startups/feed/'],
-  ['Crunchbase News', 'https://news.crunchbase.com/feed/'],
-];
-const VERB = '(?:raises|raised|secures|secured|closes|closed|lands|landed|nabs|bags|snags|scores|banks|gets|receives|received|completes|announces|picks up|pulls in|brings in|hauls in|emerges from stealth with|comes out of stealth with|exits stealth with|launches with|debuts with)';
-const HEADLINE = new RegExp(`^(.{2,70}?)\\s+${VERB}\\s+(.*)$`, 'i');
-const MONEY = /([$€£])\s?([\d][\d.,]*)\s?(k|thousand|m|mn|mm|million|b|bn|billion)?\b/i;
+const strip = (html) => decode(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const publisherless = (t) => t.replace(/\s+[-|–—]\s+[^-|–—]{2,45}$/, '');
 
-export function parseHeadline(title) {
-  const clean = title.replace(/\s+[-|–—]\s+[^-|–—]{2,40}$/, '').trim();   // drop the trailing "- Publisher"
-  const m = clean.match(HEADLINE);
-  if (!m) return null;
-  const money = m[2].match(MONEY);
-  if (!money) return null;
-  let amount = Number(money[2].replace(/,/g, ''));
-  const unit = (money[3] || '').toLowerCase();
-  if (/^(k|thousand)$/.test(unit)) amount *= 1e3; else if (/^(m|mn|mm|million)$/.test(unit)) amount *= 1e6; else if (/^(b|bn|billion)$/.test(unit)) amount *= 1e9;
-  if (!Number.isFinite(amount) || amount < 50e3) return null;
-  // "AI startup Acme Robotics" -> "Acme Robotics": keep the trailing run of capitalised words.
-  const GENERIC = /^(startup|start-up|platform|company|firm|app|maker|developer|provider|venture|spinout|spin-off|unicorn|lab|studio|[a-z]{2,8}tech)$/i;
-  let name = m[1].replace(/^.*?:\s+/, '').replace(/,.*$/, '')
-    .replace(/\s+(launches|unveils|emerges|debuts|exits|comes out|officially|has|just|quietly)\b.*$/i, '')   // "Acme Launches X and" raises
-    .replace(/^.*\b[\w.]+-(based|backed|founded|led|born|focused|powered|native|inspired)\s+/i, '')                // "London-based", "YC-backed"
-    .replace(/^.*?\b\S+['’]s\s+/, '')                                                                  // "UAE's Byzanlink"
-    .trim();
-  let words = name.split(/\s+/);
-  const lastGeneric = words.findLastIndex((w) => GENERIC.test(w));
-  if (lastGeneric === words.length - 1) return null;                // "Croatian sports startup raises": no company named
-  if (lastGeneric >= 0) words = words.slice(lastGeneric + 1);       // "Healthcare Startup Zoomedo" -> "Zoomedo"
-  let start = words.length;
-  while (start > 0 && /^[A-Z0-9][\w.&'’+-]*$/.test(words[start - 1])) start--;
-  name = (start < words.length ? words.slice(start) : words).join(' ');
-  if (!name || name.length > 40 || name.split(' ').length > 4 || /^(the|this|how|why|it|we|who|what)$/i.test(name)) return null;
-  const st = clean.match(/\b(pre-?seed|seed|series\s+[a-f]\d?|angel)\b/i);
-  let stage = '';
-  if (st) { const s = st[1].toLowerCase(); stage = /pre/.test(s) ? 'Pre-seed' : /seed|angel/.test(s) ? 'Seed' : /series\s+a/.test(s) ? 'Series A' : 'Later'; }
-  const lead = clean.match(/\b(?:[Ll]ed [Bb]y|[Bb]acked [Bb]y|from)\s+([A-Z][^,.;:|]{2,60}?)(?=\s+(?:to|for|as|and|at|in)\s|[,.;:|]|$)/);
-  const currency = { $: 'USD', '€': 'EUR', '£': 'GBP' }[money[1]];
-  return { name, amount, currency, stage: stage || stageFromAmount(amount), stageInferred: !stage, investors: lead ? lead[1].trim() : '' };
-}
+export { slug, parseHeadline };
 
 async function scanNews() {
-  const deals = [];
-  for (const [label, url] of FEEDS) {
+  const deals = []; const seen = new Set(); const dump = [];
+  let headlines = 0, failed = 0;
+  // Outlet feeds first: their summaries say what the company does, which a search result does not.
+  const sources = [...FEEDS.map(([label, url]) => [label, url, true]), ...searches(DAYS, NOW).map(([label, url]) => [label, url, false])];
+  for (const [label, url, isFeed] of sources) {
     const { status, text, error } = await get(url);
-    if (status !== 200) { console.error(`news: ${label} unavailable (${status || error})`); continue; }
+    if (status !== 200) {
+      failed++;
+      if (isFeed) console.error(`news: ${label} feed unavailable (${status || error})`);
+      else if (status === 429 || failed > 25) { console.error(`news: Google News is refusing searches (${status || error}); stopping early`); break; }
+      continue;
+    }
     let n = 0;
     for (const item of tags(text, 'item')) {
       const title = tag(item, 'title'), link = tag(item, 'link'), pub = new Date(tag(item, 'pubDate'));
-      if (!title || !/^https:\/\//.test(link) || isNaN(pub)) continue;
+      if (!title || !/^https:\/\//.test(link) || isNaN(pub) || seen.has(link)) continue;
+      seen.add(link); headlines++;
       const date = iso(pub);
-      if (daysAgo(date) > DAYS) continue;
+      if (daysAgo(date) > DAYS || daysAgo(date) < 0) continue;
       const h = parseHeadline(title);
-      if (!h || h.stage === 'Later' || h.amount > 60e6) continue;      // too late for an angel cheque
+      if (process.env.SCAN_DUMP) dump.push({ title, ok: !!h, name: h && h.name });
+      if (!h || h.stage === 'Later' || h.usd > 60e6) continue;      // too late for an angel cheque
+      const about = isFeed ? strip(tag(item, 'description')).replace(/\s*(\[…\]|\[\.\.\.\]|The post .* appeared first on .*)$/, '').slice(0, 300) : '';
       deals.push({
         id: slug(h.name), name: h.name, sources: ['news'], date,
         stage: h.stage, stageInferred: h.stageInferred,
-        amount: h.amount, currency: h.currency,
-        investors: h.investors, summary: title.replace(/\s+[-|–—]\s+[^-|–—]{2,40}$/, ''),
-        links: [{ label: tag(item, 'source') || label, url: link }],
+        amount: h.amount, currency: h.currency, usd: h.usd,
+        investors: h.investors, tier: h.tier, sector: h.sector, location: h.location,
+        about, summary: publisherless(title),
+        links: [{ label: (isFeed ? label : tag(item, 'source')) || label, url: link }],
       });
       n++;
     }
-    console.error(`news: ${label} gave ${n} funding headlines`);
-    await sleep(300);
+    if (isFeed) console.error(`news: ${label} feed gave ${n} funding headlines`);
+    await sleep(isFeed ? 300 : 450);
   }
+  if (process.env.SCAN_DUMP) await writeFile(process.env.SCAN_DUMP, JSON.stringify(dump));
+  console.error(`news: ${sources.length - failed} of ${sources.length} sources answered, ${headlines} headlines read, ${deals.length} described a round`);
   return deals;
 }
 
@@ -164,7 +123,7 @@ async function scanCrunchbase() {
   const since = iso(new Date(NOW - DAYS * 864e5));
   let res;
   try {
-    res = await fetch('https://api.crunchbase.com/api/v4/searches/funding_rounds', {
+    res = await fetch('https://api.crunchbase.com/v4/data/searches/funding_rounds', {
       method: 'POST',
       headers: { 'X-cb-user-key': key, 'Content-Type': 'application/json', 'User-Agent': UA },
       signal: AbortSignal.timeout(30000),
@@ -207,22 +166,38 @@ function merge(all) {
   const byId = new Map();
   // Rows from the retired SEC source are dropped when an older data file still holds them.
   for (const d of all.filter((x) => x.id && !x.sources.includes('sec')).sort((a, b) => a.date.localeCompare(b.date))) {
-    const prev = byId.get(d.id);
-    if (!prev) { byId.set(d.id, d); continue; }
-    const base = prev.sources.includes('crunchbase') && !d.sources.includes('crunchbase') ? prev : d;
+    // "Almighty Campus" and "AlmightyCampus" are one company.
+    const key = d.id.replace(/-/g, '');
+    const prev = byId.get(key);
+    if (!prev) { byId.set(key, d); continue; }
+    // The row that names its round and amount leads; the other fills the gaps.
+    const weight = (x) => (x.sources.includes('crunchbase') ? 4 : 0) + (x.stageInferred ? 0 : 2) + (x.amount ? 1 : 0);
+    const base = weight(prev) > weight(d) ? prev : d;
     const other = base === d ? prev : d;
-    const links = [...base.links, ...other.links].filter((l, i, a) => a.findIndex((x) => x.url === l.url) === i).slice(0, 6);
-    byId.set(d.id, {
+    const links = [...base.links, ...other.links].filter((l, i, a) => a.findIndex((x) => x.url === l.url) === i).slice(0, 8);
+    const pick = (k) => base[k] || other[k] || '';
+    const backers = tidyInvestors([base.investors, other.investors].filter(Boolean).join(', '));
+    byId.set(key, {
       ...other, ...base,
-      stage: base.stageInferred && other.stage && !other.stageInferred ? other.stage : base.stage,
-      stageInferred: base.stageInferred && !(other.stage && !other.stageInferred),
-      summary: base.summary || other.summary || '', investors: base.investors || other.investors || '',
-      location: base.location || other.location || '',
+      amount: base.amount || other.amount || 0, currency: base.amount ? base.currency : other.currency || base.currency, usd: base.amount ? base.usd || 0 : other.usd || 0,
+      summary: pick('summary'), about: pick('about'), sector: pick('sector'), location: pick('location'),
+      investors: backers, tier: Math.max(base.tier || 0, other.tier || 0),
       sources: [...new Set([...prev.sources, ...d.sources])], links,
-      date: d.date > prev.date ? d.date : prev.date,
+      // The first sighting is the date that matters: how long the round has been public.
+      date: d.date < prev.date ? d.date : prev.date,
     });
   }
   return [...byId.values()];
+}
+
+// Re-read a saved news deal with today's headline reader, so every fix to the reader also cleans the
+// deals already on file. A headline it no longer accepts is dropped.
+function reread(d) {
+  if (!d.summary || d.sources.join() !== 'news') return d;
+  const h = parseHeadline(d.summary);
+  if (!h || h.stage === 'Later' || h.usd > 60e6) return null;
+  return { ...d, id: slug(h.name), name: h.name, usd: d.usd || h.usd, tier: Math.max(d.tier || 0, h.tier), investors: tidyInvestors(d.investors || h.investors),
+    sector: h.sector || d.sector || '', location: h.location || d.location || '' };
 }
 
 async function main() {
@@ -231,7 +206,7 @@ async function main() {
   if (!ONLY || ONLY === 'crunchbase') found.push(...await scanCrunchbase());
   // Keep what earlier scans found, so a company stays listed after it leaves today's window.
   let old = [];
-  try { old = JSON.parse(await readFile(DATA, 'utf8')).deals || []; } catch { /* first run */ }
+  try { old = (JSON.parse(await readFile(DATA, 'utf8')).deals || []).map(reread).filter(Boolean); } catch { /* first run */ }
   const deals = merge([...old, ...found])
     .filter((d) => daysAgo(d.date) <= KEEP_DAYS)
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

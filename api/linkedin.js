@@ -13,7 +13,7 @@ import { slug } from '../lib/slug.js';
 // go back to the browser, which keeps them locally.
 const BASE = process.env.LINKEDIN_API_BASE || 'https://api.linkedinscraperapi.com/api/v1';
 const HASH = 'radar:linkedin';
-const MAX_ROLES = 3;
+const MAX_ROLES = 6;
 const KEEP_DAYS = 45;
 const FOUNDING = /\bfound(ing|er)\b|\bfirst (hire|engineer|employee|designer|salesperson)\b/i;
 // Agencies post founding roles for clients they do not name, which says nothing about who raised.

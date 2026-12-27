@@ -7,8 +7,8 @@ ranks them by how early they are, and lets the team share a pipeline status and 
 
 | Source | How |
 |---|---|
-| Funding news | Scanned daily. Headlines from Google News searches across the startup press, plus the TechCrunch and Crunchbase News feeds. Company, amount and stage are read from the headline. |
-| LinkedIn | On demand. The **Scan LinkedIn** button on the site searches job posts for founding roles through [linkedinscraperapi.com](https://linkedinscraperapi.com). It runs only on a click: one API request per role, three roles at most. |
+| Funding news | Scanned daily. About a hundred Google News searches a day (by round type, sector, region and outlet, in short date windows) plus the feeds of the startup press. Company, amount, stage, backers, sector and location are read from the headline; feeds also give a one-line description. `scanner/news.mjs` holds the search list and the headline reader. |
+| LinkedIn | On demand. The **Scan LinkedIn** button on the site searches job posts for founding roles through [linkedinscraperapi.com](https://linkedinscraperapi.com). It runs only on a click: one API request per role, six roles at most. |
 | Crunchbase | Optional. With a paid Crunchbase API key the daily scan also pulls funding rounds. Without one, each deal has a one-click Crunchbase search. |
 | PitchBook | Not scanned (subscription data, no public feed). Each deal has a one-click profile search. |
 
@@ -25,6 +25,7 @@ api/linkedin.js       the on-demand LinkedIn scan
 lib/                  passcode check, the Redis client and company-name ids
 data/deals.json       what the scanner found; not served as a static file
 scanner/scan.mjs      the scanner
+scanner/news.mjs      the news searches and the headline reader
 scripts/dev.mjs       local preview server
 ```
 
@@ -50,9 +51,9 @@ merge them with a merge commit, or a Pro plan.
 node scanner/scan.mjs --days 7
 ```
 
-To add Crunchbase, save the API key as a repository secret named `CRUNCHBASE_API_KEY`
-(Settings > Secrets and variables > Actions > Secrets). That adapter was written from Crunchbase's
-API reference and has not been run against a live key, so read the first run's log.
+`--days 45` refills the whole list (about 650 searches, ten minutes or so). To add Crunchbase funding
+rounds, save the API key as a repository secret named `CRUNCHBASE_API_KEY`; that adapter has not been
+run against a live key.
 
 ## Local preview
 

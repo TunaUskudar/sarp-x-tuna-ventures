@@ -83,7 +83,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .seg button:first-child { border-left: 0; }
 .seg button:hover { background: var(--card); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.controls { display: grid; grid-template-columns: repeat(4, minmax(0, 11.5rem)) minmax(0, 1fr); gap: 12px; }
+.controls { display: grid; grid-template-columns: repeat(5, minmax(0, 10.5rem)) minmax(0, 1fr); gap: 12px; }
 .controls label { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .controls .label { color: var(--muted); padding-left: 20px; }
 .scan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px 56px; padding: clamp(22px, 3vw, 36px); border: 1px solid var(--ink); background: var(--card); }
@@ -133,6 +133,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; margin: 0 0 20px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.more p.headline { font-size: 16px; color: var(--muted); }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
 .links a { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 9999px; font-size: 14.5px; text-decoration: none; }
 .links a::after { content: "\2197"; margin-left: 7px; font-size: 13px; }
@@ -172,7 +173,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .gate .msg { min-height: 1.4em; color: var(--accent-ink); font-size: 15px; padding-left: 20px; }
 
 @media (max-width: 1020px) {
-  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .controls .grow { grid-column: 1 / -1; }
   .deal { grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1fr); }
   .deal > .seen { grid-column: 2; flex-direction: row; align-items: baseline; gap: 10px; }
@@ -180,6 +181,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 }
 @media (max-width: 760px) {
   .hero { grid-template-columns: minmax(0, 1fr); }
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scan { grid-template-columns: minmax(0, 1fr); }
   .scan-form { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
@@ -241,7 +243,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
         <p class="lede">A startup posting its first roles has usually just closed a round. Each role you search uses one LinkedIn API request, so nothing is spent until you press the button.</p>
       </div>
       <form class="scan-form" id="scanForm">
-        <label><span class="label">Roles, up to three, separated by commas</span>
+        <label><span class="label">Roles, up to six, separated by commas</span>
           <input class="field" id="scanRoles" type="text" maxlength="200" value="founding engineer, founding designer, founding account executive"></label>
         <label><span class="label">Location</span>
           <input class="field" id="scanWhere" type="text" maxlength="60" value="United States"></label>
@@ -256,11 +258,13 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     </div>
     <div class="controls" aria-label="Filters">
       <label><span class="label">Stage</span>
-        <select class="field" id="fStage"><option value="">Any stage</option><option>Pre-seed</option><option>Seed</option><option>Series A</option><option>Later</option></select></label>
+        <select class="field" id="fStage"><option value="">Any stage</option><option>Pre-seed</option><option>Seed</option><option>Series A</option></select></label>
+      <label><span class="label">Sector</span>
+        <select class="field" id="fSector"><option value="">Any sector</option></select></label>
       <label><span class="label">Source</span>
         <select class="field" id="fSource"><option value="">Any source</option><option value="news">Funding news</option><option value="crunchbase">Crunchbase</option><option value="linkedin">LinkedIn</option></select></label>
       <label><span class="label">Surfaced</span>
-        <select class="field" id="fDays"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="0">Any time</option></select></label>
+        <select class="field" id="fDays"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30" selected>Last 30 days</option><option value="0">Any time</option></select></label>
       <label><span class="label">Sort by</span>
         <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Newest first</option><option value="small">Smallest round</option></select></label>
       <label class="grow"><span class="label">Search</span>
@@ -276,7 +280,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   <div class="wrap sources">
     <h2 id="sourcesTitle">What this scans</h2>
     <ul>
-      <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Headlines from Google News searches across the startup press (TechCrunch, FinSMEs, Tech.eu, EU-Startups, Sifted, Tech in Asia and the press wires). Company, amount and stage are read from the headline, so check the article.</span></li>
+      <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Several hundred Google News searches a day, by round type, sector, region and outlet, plus the feeds of the startup press. Company, amount, stage and backers are read from the headline, so check the article before you act on one.</span></li>
       <li><strong>LinkedIn</strong><span class="state on">On demand</span><span>The Scan button looks for startups posting founding roles, through a third-party LinkedIn API. It runs only when one of you clicks it.</span></li>
       <li><strong>Crunchbase</strong><span class="state off">Needs a key</span><span>Funding rounds join the daily scan once a Crunchbase API key is saved in the repository's secrets. Until then each deal has a one-click Crunchbase search.</span></li>
       <li><strong>PitchBook</strong><span class="state off">Lookup only</span><span>Subscription data with no public feed. Each deal has a one-click PitchBook profile search.</span></li>
@@ -322,14 +326,14 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   const SRC = { news: 'News', crunchbase: 'Crunchbase', linkedin: 'LinkedIn' };
   const S = {
     docs: [], deals: [], track: new Map(), loaded: false, canWrite: false, shared: false, key: '', who: '', loadedAt: 0,
-    f: { view: 'all', stage: '', source: '', days: '14', sort: 'signal', q: '' },
+    f: { view: 'all', stage: '', sector: '', source: '', days: '30', sort: 'signal', q: '' },
     open: null, limit: 120, drafts: {}, pending: false,
   };
 
   // ---------- formatting
   const today = () => new Date().toISOString().slice(0, 10);
   const age = (d) => Math.max(0, Math.floor((Date.parse(today()) - Date.parse(d)) / 864e5));
-  const SYM = { USD: '$', EUR: '\u20AC', GBP: '\u00A3' };
+  const SYM = { USD: '$', EUR: '\u20AC', GBP: '\u00A3', INR: '\u20B9', AUD: 'A$', CAD: 'C$', SGD: 'S$', CHF: 'CHF ', CNY: '\u00A5' };
   const money = (n, cur) => {
     if (!n) return '';
     const s = SYM[cur] || '$';
@@ -349,10 +353,14 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   function score(d) {
     let s = 0; const why = [];
     const add = (n, t) => { s += n; why.push(t); };
-    if (d.stage === 'Pre-seed') add(38, 'Pre-seed round'); else if (d.stage === 'Seed') add(32, 'Seed round'); else if (d.stage === 'Series A') add(12, 'Series A');
+    if (d.stage === 'Pre-seed') add(30, 'Pre-seed round'); else if (d.stage === 'Seed') add(26, 'Seed round'); else if (d.stage === 'Series A') add(10, 'Series A');
     const a = age(d.date);
-    if (a <= 3) add(32, 'Surfaced in the last 3 days'); else if (a <= 7) add(22, 'Surfaced this week'); else if (a <= 14) add(10, 'Surfaced in the last 2 weeks');
-    if (d.amount && d.amount <= 3e6) add(10, 'Small round, under 3M');
+    if (a <= 3) add(28, 'Surfaced in the last 3 days'); else if (a <= 7) add(20, 'Surfaced this week'); else if (a <= 14) add(10, 'Surfaced in the last 2 weeks'); else if (a <= 30) add(4, 'Surfaced this month');
+    if (d.tier) add(18, 'Top-tier investor named');
+    else if (d.investors) add(5, 'Backers named');
+    const size = d.usd || (d.currency === 'USD' ? d.amount : 0);
+    if (size && size <= 3e6) add(8, 'Small round, under $3M');
+    if (d.links.length >= 3) add(6, 'Covered by several outlets');
     if (d.roles.length) add(d.amount ? 12 : 30, 'Hiring founding roles');
     if (d.sources.length > 1) add(8, 'Seen in more than one source');
     return { score: Math.min(100, s), why };
@@ -372,9 +380,10 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       stage: str(raw.stage, 12), stageInferred: !!raw.stageInferred,
       amount: n(raw.amount), currency: str(raw.currency, 3) || 'USD',
       sector: str(raw.sector, 60), location: str(raw.location, 60),
-      investors: str(raw.investors, 160), summary: str(raw.summary, 300),
+      investors: str(raw.investors, 240), summary: str(raw.summary, 300), about: str(raw.about, 300),
+      usd: n(raw.usd), tier: raw.tier ? 1 : 0,
       roles: (Array.isArray(raw.roles) ? raw.roles : []).map((r) => str(r, 100)).filter(Boolean).slice(0, 5),
-      links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && https(l.url)).slice(0, 6).map((l) => ({ label: str(l.label, 40) || 'Source', url: l.url })),
+      links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && https(l.url)).slice(0, 8).map((l) => ({ label: str(l.label, 40) || 'Source', url: l.url })),
     };
   }
   const RANK = { crunchbase: 3, news: 2, linkedin: 1 };
@@ -392,13 +401,21 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       byId.set(d.id, { ...base,
         stage: base.stage || other.stage, stageInferred: base.stage ? base.stageInferred : other.stageInferred,
         amount: base.amount || other.amount,
-        summary: base.summary || other.summary, investors: base.investors || other.investors,
+        summary: base.summary || other.summary, about: base.about || other.about, investors: base.investors || other.investors,
+        usd: base.usd || other.usd, tier: base.tier || other.tier,
         sector: base.sector || other.sector, location: base.location || other.location,
         roles: [...new Set([...base.roles, ...other.roles])].slice(0, 5),
         sources: [...new Set([...base.sources, ...other.sources])], links,
         date: d.date > prev.date ? d.date : prev.date });
     }
     S.deals = [...byId.values()].map((d) => ({ ...d, ...score(d) }));
+    const tally = new Map();
+    for (const d of S.deals) for (const x of d.sector ? d.sector.split(', ') : []) tally.set(x, (tally.get(x) || 0) + 1);
+    const menu = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 24);
+    $('fSector').replaceChildren(el('option', { value: '', text: 'Any sector' }), el('option', { value: 'top', text: 'Top-tier backed' }),
+      ...menu.map(([x, c]) => el('option', { value: x, text: x + ' (' + c + ')' })));
+    if (S.f.sector && S.f.sector !== 'top' && !tally.has(S.f.sector)) S.f.sector = '';
+    $('fSector').value = S.f.sector;
   }
   const statusOf = (id) => (S.track.get(id) || {}).status || '';
   const isEarly = (d) => d.stage === 'Pre-seed' || d.stage === 'Seed' || (!d.stage && d.roles.length > 0);
@@ -412,7 +429,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       else if (+f.days && age(d.date) > +f.days) return false;
       if (f.stage && d.stage !== f.stage) return false;
       if (f.source && !d.sources.includes(f.source)) return false;
-      if (q && ![d.name, d.sector, d.location, d.investors, d.summary, d.roles.join(' ')].join(' ').toLowerCase().includes(q)) return false;
+      if (f.sector === 'top' ? !d.tier : f.sector && !d.sector.split(', ').includes(f.sector)) return false;
+      if (q && ![d.name, d.sector, d.location, d.investors, d.summary, d.about, d.roles.join(' ')].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     const by = {
@@ -452,6 +470,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     fact('Round', [d.stage && d.stage + (d.stageInferred ? ' (estimated from size)' : ''), d.amount && money(d.amount, d.currency)].filter(Boolean).join(', '));
     fact('Backers named', d.investors);
     fact('Based in', d.location);
+    fact('Sector', d.sector);
+    fact('Coverage', d.links.length > 1 ? d.links.length + (d.links.length >= 8 ? '+' : '') + ' articles' : '');
     fact('Hiring on LinkedIn', d.roles.join(', '));
     const tr = S.track.get(d.id) || {};
     const saved = el('span', { class: 'saved', role: 'status', text: tr.by ? 'Last saved by ' + tr.by : '' });
@@ -460,7 +480,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     note.value = S.drafts[d.id] != null ? S.drafts[d.id] : str(tr.note, 4000);
     return el('div', { class: 'more', id: 'more-' + d.id },
       el('div', null,
-        d.summary && el('p', { text: d.summary }),
+        d.about && el('p', { text: d.about }),
+        d.summary && el('p', { class: d.about ? 'headline' : null, text: d.summary }),
         el('h3', { class: 'label', text: 'Why it ranks ' + d.score }),
         el('ul', { class: 'why' }, d.why.map((w) => el('li', { class: 'chip', text: w }))),
         facts.length ? el('dl', { class: 'facts' }, facts) : null),
@@ -486,6 +507,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     // Eyebrow above the name: stage and where it was seen.
     const tags = [
       d.stage && el('span', { title: d.stageInferred ? 'Estimated from the round size' : null, text: d.stage + (d.stageInferred ? ' est.' : '') }),
+      d.tier > 0 && el('span', { class: 'is-open', text: 'Top-tier backer' }),
       d.roles.length > 0 && el('span', { class: 'is-open', text: 'Hiring' }),
       ...d.sources.map((x) => el('span', { text: SRC[x] })),
     ].filter(Boolean);
@@ -520,7 +542,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     if (!S.loaded) return;
     if (!rows.length) {
       list.replaceChildren(el('li', { class: 'empty', text: S.deals.length
-        ? 'No deals match these filters. Widen the date range or clear the search.'
+        ? (S.f.view === 'pipeline' ? 'Your pipeline is empty. To add a company, go to All deals and change the menu on the right of its row from "New" to "Watching" or "Reached out".'
+          : 'No deals match these filters. Widen the date range or clear the search.')
         : 'No deals are saved yet. The daily scan adds them each morning.' }));
     } else list.replaceChildren(...shown.map(row));
     if (refocus) { const b = list.querySelector('.deal[data-id="' + CSS.escape(refocus) + '"] .name'); if (b) b.focus(); }
@@ -536,15 +559,15 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     setF('view', b.dataset.view);
   }));
-  for (const [id, k] of [['fStage', 'stage'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort']]) $(id).addEventListener('change', (e) => setF(k, e.target.value));
+  for (const [id, k] of [['fStage', 'stage'], ['fSector', 'sector'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort']]) $(id).addEventListener('change', (e) => setF(k, e.target.value));
   let qT; $('fQ').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => setF('q', e.target.value), 150); });
   function applyFilters() {
-    $('fStage').value = S.f.stage; $('fSource').value = S.f.source; $('fDays').value = S.f.days; $('fSort').value = S.f.sort; $('fQ').value = S.f.q;
+    $('fStage').value = S.f.stage; $('fSector').value = S.f.sector; $('fSource').value = S.f.source; $('fDays').value = S.f.days; $('fSort').value = S.f.sort; $('fQ').value = S.f.q;
     document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.view === S.f.view ? 'true' : 'false'));
   }
 
   // ---------- server and browser storage
-  const KEY = 'radar.key', WHO = 'radar.who', LOCAL = 'radar.tracking', FILTERS = 'radar.filters';
+  const KEY = 'radar.key', WHO = 'radar.who', LOCAL = 'radar.tracking', FILTERS = 'radar.filters.2';
   const store = {
     get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
     set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
@@ -614,7 +637,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   }
   $('scanForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const roles = $('scanRoles').value.split(',').map((r) => r.trim()).filter(Boolean).slice(0, 3);
+    const roles = $('scanRoles').value.split(',').map((r) => r.trim()).filter(Boolean).slice(0, 6);
     const msg = $('scanMsg');
     if (!roles.length) { msg.textContent = 'Type at least one role to search for.'; return; }
     $('scanBtn').disabled = true; msg.textContent = 'Searching LinkedIn for ' + roles.length + (roles.length === 1 ? ' role.' : ' roles.') + ' This takes a few seconds.';
