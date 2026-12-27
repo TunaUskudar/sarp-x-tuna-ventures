@@ -102,6 +102,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .pick[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .pick[aria-pressed="true"] b { color: #fff; opacity: .7; }
 .controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; }
+#dControls label:last-child { grid-column: span 3; }
 .count-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
 .linkbtn { padding: 0; border: 0; background: none; font: 500 15px/1.3 var(--sans); color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .linkbtn:hover { color: var(--ink); }
@@ -232,6 +233,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     url("/sf-banner.svg") 72% 70% / cover no-repeat, #F4D9C4; }
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls label:nth-last-child(-n+2) { grid-column: 1 / -1; }
+  #dControls label:last-child { grid-column: 1 / -1; }
   .scan { grid-template-columns: minmax(0, 1fr); }
   .scan-form { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
@@ -317,13 +319,13 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       <button type="button" data-view="founders" aria-pressed="false">Founders</button>
       <button type="button" data-view="pipeline" aria-pressed="false">Our pipeline</button>
     </div>
-    <p class="count" id="fIntro" hidden>People who started a founder role at a stealth startup on LinkedIn in the last nine months and studied at one of these universities. Newest first, so you can reach out before a round is announced.</p>
+    <p class="count" id="fIntro" hidden>People who started a founder role at a stealth startup on LinkedIn in the last nine months and studied at one of these universities. Stealth founders have usually not announced a round, so there is often still room. Newest first, United States only unless you change "Based in".</p>
     <div class="quick" id="fQuick" role="group" aria-label="University" hidden><span class="label">University</span></div>
     <div class="controls" id="fControls" aria-label="Founder filters" hidden>
       <label><span class="label">Started</span>
         <select class="field" id="gSince"><option value="">Any time</option><option value="2">Last 2 months</option><option value="4">Last 4 months</option><option value="6">Last 6 months</option></select></label>
       <label><span class="label">Based in</span>
-        <select class="field" id="gWhere"><option value="">Anywhere</option><option value="bay">Bay Area</option><option value="ny">New York</option><option value="boston">Boston</option><option value="us">United States</option></select></label>
+        <select class="field" id="gWhere"><option value="us">United States</option><option value="bay">Bay Area</option><option value="ny">New York</option><option value="boston">Boston</option><option value="">Anywhere</option></select></label>
       <label><span class="label">Sort by</span>
         <select class="field" id="gSort"><option value="new">Newest start first</option><option value="name">Name, A to Z</option></select></label>
       <label><span class="label">Search</span>
@@ -337,6 +339,10 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
         <select class="field" id="fSector"><option value="">Any sector</option></select></label>
       <label><span class="label">Round size</span>
         <select class="field" id="fSize"><option value="">Any size</option><option value="u1">Under $1M</option><option value="1-3">$1M to $3M</option><option value="3-10">$3M to $10M</option><option value="10+">$10M and up</option><option value="none">Not stated</option></select></label>
+      <label><span class="label">Location</span>
+        <select class="field" id="fWhere"><option value="us+">US + not stated</option><option value="us">US confirmed</option><option value="intl">Outside the US</option><option value="">Anywhere</option></select></label>
+      <label><span class="label">Allocation</span>
+        <select class="field" id="fRoom"><option value="">Any</option><option value="room">Might have room</option><option value="open">Still raising</option></select></label>
       <label><span class="label">Backers</span>
         <select class="field" id="fBackers"><option value="">Any backers</option><option value="top">Top-tier investor</option><option value="named">Backers named</option></select></label>
       <label><span class="label">Source</span>
@@ -344,7 +350,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       <label><span class="label">Surfaced</span>
         <select class="field" id="fDays"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30" selected>Last 30 days</option><option value="0">Any time</option></select></label>
       <label><span class="label">Sort by</span>
-        <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Date, newest first</option><option value="old">Date, oldest first</option><option value="small">Smallest round</option><option value="big">Largest round</option></select></label>
+        <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Date, newest first</option><option value="old">Date, oldest first</option><option value="small">Least raised first</option><option value="big">Most raised first</option><option value="place">Location, US first</option></select></label>
       <label><span class="label">Search</span>
         <input class="field" id="fQ" type="search" placeholder="Company, sector, city, investor"></label>
     </div>
@@ -358,7 +364,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   <div class="wrap sources">
     <h2 id="sourcesTitle">What this scans</h2>
     <ul>
-      <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Several hundred Google News searches a day, by round type, sector, region and outlet, plus the feeds of the startup press. Company, amount, stage and backers are read from the headline, so check the article before you act on one. Sector is read from the headline or the company's name, so a company whose headline names neither shows as not tagged.</span></li>
+      <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Several hundred Google News searches a day, by round type, sector, region and outlet, plus the feeds of the startup press. Company, amount, stage and backers are read from the headline, so check the article before you act on one. Sector is read from the headline or the company's name, so a company whose headline names neither shows as not tagged. Location works the same way: a company counts as outside the US when its headline, currency or outlet says so, and the list hides those unless you change the Location filter. Most headlines name no place, so "not stated" still needs a look. "Still raising" means the headline says the round is open, in talks or at a first close.</span></li>
       <li><strong>LinkedIn</strong><span class="state on">On demand</span><span>The Scan button looks for startups posting founding roles, through a third-party LinkedIn API. It runs only when one of you clicks it.</span></li>
       <li><strong>Stealth founders</strong><span class="state on">On request</span><span>The Founders tab lists people who took a founder role at a stealth startup in the last nine months and studied at one of a dozen top universities, from Clay's public people data. It is a snapshot, not a daily scan: <span id="fUpdated">ask for a refresh to pull new names.</span> Titles and schools are as written on each profile, so read the profile before you write.</span></li>
       <li id="rsSource" hidden><strong>Deep research</strong><span class="state on">On demand</span><span>The Research button in a company's details has Claude search the web and write a competitive brief: what the company does, founders, backers, competitors, market, risks and questions to ask, with its sources. It runs only when one of you clicks it.</span></li>
@@ -406,10 +412,10 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   const SRC = { news: 'News', crunchbase: 'Crunchbase', linkedin: 'LinkedIn' };
   const S = {
     docs: [], deals: [], track: new Map(), loaded: false, canWrite: false, shared: false, key: '', who: '', loadedAt: 0,
-    f: { view: 'all', stage: '', sector: '', size: '', backers: '', source: '', days: '30', sort: 'signal', q: '' },
+    f: { view: 'all', stage: '', sector: '', size: '', where: 'us+', room: '', backers: '', source: '', days: '30', sort: 'signal', q: '' },
     sectors: [],
     founders: [], foundersAt: '',
-    ff: { school: '', since: '', where: '', sort: 'new', q: '' },
+    ff: { school: '', since: '', where: 'us', sort: 'new', q: '' },
     open: null, limit: 120, drafts: {}, pending: false,
     // Deep research: which companies have a brief, the briefs opened so far, and runs in progress.
     rs: { ok: false, configured: false, shared: false, index: new Map(), briefs: new Map(), running: new Map(), errors: new Map(), missing: new Set() },
@@ -435,6 +441,9 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
   // ---------- scoring: how early a company looks. Every point has a stated reason.
+  // Whether an angel might still get in: 'open' the round is still being raised (or not announced yet),
+  // 'maybe' it was announced in the last two weeks, 'closed' the headline says it is done, '' older news.
+  const roomOf = (d) => (d.open === 'closed' ? 'closed' : d.open === 'open' || (!d.amount && d.roles.length) ? 'open' : age(d.date) <= 14 ? 'maybe' : '');
   function score(d) {
     let s = 0; const why = [];
     const add = (n, t) => { s += n; why.push(t); };
@@ -448,7 +457,9 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     if (d.links.length >= 3) add(6, 'Covered by several outlets');
     if (d.roles.length) add(d.amount ? 12 : 30, 'Hiring founding roles');
     if (d.sources.length > 1) add(8, 'Seen in more than one source');
-    return { score: Math.min(100, s), why };
+    if (d.open === 'open') add(15, 'Round still open, per the headline');
+    if (d.open === 'closed') add(-8, 'Round reported closed or oversubscribed');
+    return { score: Math.max(0, Math.min(100, s)), why };
   }
 
   // ---------- data: saved deals and LinkedIn signals -> one row per company
@@ -465,6 +476,9 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       stage: str(raw.stage, 12), stageInferred: !!raw.stageInferred,
       amount: n(raw.amount), currency: str(raw.currency, 3) || 'USD',
       sector: str(raw.sector, 60), location: str(raw.location, 60),
+      // LinkedIn job cards give "Austin, TX"; the news scan says US or Intl itself.
+      region: ['US', 'Intl'].includes(raw.region) ? raw.region : /United States|, [A-Z]{2}$/.test(str(raw.location, 60)) ? 'US' : '',
+      open: ['open', 'closed'].includes(raw.open) ? raw.open : '',
       investors: str(raw.investors, 240), summary: str(raw.summary, 300), about: str(raw.about, 300),
       usd: n(raw.usd), tier: raw.tier ? 1 : 0,
       roles: (Array.isArray(raw.roles) ? raw.roles : []).map((r) => str(r, 100)).filter(Boolean).slice(0, 5),
@@ -489,11 +503,12 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
         summary: base.summary || other.summary, about: base.about || other.about, investors: base.investors || other.investors,
         usd: base.usd || other.usd, tier: base.tier || other.tier,
         sector: base.sector || other.sector, location: base.location || other.location,
+        region: base.region || other.region, open: base.open || other.open,
         roles: [...new Set([...base.roles, ...other.roles])].slice(0, 5),
         sources: [...new Set([...base.sources, ...other.sources])], links,
         date: d.date > prev.date ? d.date : prev.date });
     }
-    S.deals = [...byId.values()].map((d) => ({ ...d, ...score(d) }));
+    S.deals = [...byId.values()].map((d) => ({ ...d, room: roomOf(d), ...score(d) }));
     S.sectors = [...new Set(S.deals.flatMap((d) => (d.sector ? d.sector.split(', ') : [])))];
     if (S.f.sector && S.f.sector !== '-' && !S.sectors.includes(S.f.sector)) S.f.sector = '';
   }
@@ -501,13 +516,20 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   const isEarly = (d) => d.stage === 'Pre-seed' || d.stage === 'Seed' || (!d.stage && d.roles.length > 0);
 
   // ---------- filters. `skip` leaves one filter out, to count what each choice in that menu would show.
-  const DEFAULTS = { stage: '', sector: '', size: '', backers: '', source: '', days: '30', q: '' };
+  const DEFAULTS = { stage: '', sector: '', size: '', where: 'us+', room: '', backers: '', source: '', days: '30', q: '' };
+  const WHERE = { 'us+': (d) => d.region !== 'Intl', us: (d) => d.region === 'US', intl: (d) => d.region === 'Intl' };
+  const ROOM = { room: (d) => d.room === 'open' || d.room === 'maybe', open: (d) => d.room === 'open' };
   const sizeOf = (d) => d.usd || (d.currency === 'USD' ? d.amount : 0);
   const SIZE = { u1: (v) => v > 0 && v < 1e6, '1-3': (v) => v >= 1e6 && v < 3e6, '3-10': (v) => v >= 3e6 && v < 10e6, '10+': (v) => v >= 10e6, none: (v) => !v };
   function matches(d, f, skip) {
     if (f.view === 'early' && !isEarly(d)) return false;
     if (f.view === 'pipeline') { const st = statusOf(d.id); if (st !== 'watching' && st !== 'contacted') return false; }
-    else if (skip !== 'days' && +f.days && age(d.date) > +f.days) return false;
+    else {
+      // The pipeline keeps every company you are tracking, wherever it is and however old the news.
+      if (skip !== 'days' && +f.days && age(d.date) > +f.days) return false;
+      if (skip !== 'where' && WHERE[f.where] && !WHERE[f.where](d)) return false;
+      if (skip !== 'room' && ROOM[f.room] && !ROOM[f.room](d)) return false;
+    }
     if (skip !== 'stage' && f.stage && d.stage !== f.stage) return false;
     if (skip !== 'source' && f.source && !d.sources.includes(f.source)) return false;
     if (skip !== 'sector' && f.sector && (f.sector === '-' ? d.sector : !d.sector.split(', ').includes(f.sector))) return false;
@@ -517,6 +539,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     if (q && ![d.name, d.sector, d.location, d.investors, d.summary, d.about, d.roles.join(' ')].join(' ').toLowerCase().includes(q)) return false;
     return true;
   }
+  const PLACE_RANK = { US: 0, '': 1, Intl: 2 };
   function visible() {
     const f = S.f;
     const rows = S.deals.filter((d) => matches(d, f));
@@ -526,6 +549,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       old: (a, b) => a.date.localeCompare(b.date) || b.score - a.score,
       small: (a, b) => (sizeOf(a) || a.amount || Infinity) - (sizeOf(b) || b.amount || Infinity),
       big: (a, b) => (sizeOf(b) || b.amount) - (sizeOf(a) || a.amount),
+      place: (a, b) => PLACE_RANK[a.region] - PLACE_RANK[b.region] || (a.location || '\uFFFF').localeCompare(b.location || '\uFFFF') || b.score - a.score,
     }[f.sort] || ((a, b) => b.score - a.score);
     const passedLast = (a, b) => (statusOf(a.id) === 'passed') - (statusOf(b.id) === 'passed');
     return rows.sort((a, b) => passedLast(a, b) || by(a, b) || a.name.localeCompare(b.name));
@@ -558,7 +582,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     const fact = (k, v) => { if (v) facts.push(el('dt', { text: k }), el('dd', { text: v })); };
     fact('Round', [d.stage && d.stage + (d.stageInferred ? ' (estimated from size)' : ''), d.amount && money(d.amount, d.currency)].filter(Boolean).join(', '));
     fact('Backers named', d.investors);
-    fact('Based in', d.location);
+    fact('Based in', d.location || { US: 'United States, going by the outlet', Intl: 'Outside the US, going by the currency or outlet' }[d.region] || 'Not stated in the headline');
+    fact('Allocation', { open: d.open === 'open' ? 'Headline says the round is still being raised' : 'No round announced yet', maybe: 'Announced ' + ago(d.date) + '; ask whether there is room', closed: 'Reported closed or oversubscribed' }[d.room]);
     fact('Sector', d.sector);
     fact('Coverage', d.links.length > 1 ? d.links.length + (d.links.length >= 8 ? '+' : '') + ' articles' : '');
     fact('Hiring on LinkedIn', d.roles.join(', '));
@@ -674,11 +699,13 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       const m = li.querySelector('.more');
       if (now && !m) li.append(details(d)); else if (m) m.remove();
     } });
-    const meta = [...(d.sector ? d.sector.split(', ') : []).map((x) => el('button', { type: 'button', title: 'Show only ' + x, text: x, onclick: () => setF('sector', x) })), d.location]
+    const meta = [...(d.sector ? d.sector.split(', ') : []).map((x) => el('button', { type: 'button', title: 'Show only ' + x, text: x, onclick: () => setF('sector', x) })), d.location || { US: 'United States', Intl: 'Outside the US' }[d.region]]
       .filter(Boolean).flatMap((x, i) => (i ? [' \u00B7 ', x] : [x]));
     // Eyebrow above the name: stage and where it was seen.
     const tags = [
       d.stage && el('span', { title: d.stageInferred ? 'Estimated from the round size' : null, text: d.stage + (d.stageInferred ? ' est.' : '') }),
+      d.open === 'open' && el('span', { class: 'is-open', text: 'Still raising' }),
+      d.open === 'closed' && el('span', { text: 'Round closed' }),
       d.tier > 0 && el('span', { class: 'is-open', text: 'Top-tier backer' }),
       d.roles.length > 0 && el('span', { class: 'is-open', text: 'Hiring' }),
       S.rs.index.has(d.id) && el('span', { class: 'is-open researched', text: 'Researched' }),
@@ -704,8 +731,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   }
 
   // ---------- founders: people who list a new founder role at a stealth startup
-  const FDEFAULTS = { school: '', since: '', where: '', q: '' };
-  const FFILTERS = 'radar.founders.1';
+  const FDEFAULTS = { school: '', since: '', where: 'us', q: '' };
+  const FFILTERS = 'radar.founders.2';
   const monthsAgo = (ym) => { const t = today(); return (+t.slice(0, 4) - +ym.slice(0, 4)) * 12 + (+t.slice(5, 7) - +ym.slice(5, 7)); };
   const monthName = (ym) => { const t = new Date(ym + '-01T00:00:00Z'); return isNaN(t) ? ym : t.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
   const HUB = { bay: /San Francisco|Bay Area|Palo Alto|Stanford, California|Berkeley|Mountain View|San Jose|Menlo Park|Oakland|Sunnyvale|Redwood City/i,
@@ -831,7 +858,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   // ---------- filter bar
   const setF = (k, v) => { S.f[k] = v; S.limit = 120; store.set(FILTERS, JSON.stringify(S.f)); applyFilters(); render(true); };
   // One-click filters. Each toggles a single choice, so they combine with each other and with the menus.
-  const PICKS = [['days', '7', 'This week'], ['stage', 'Pre-seed', 'Pre-seed'], ['stage', 'Seed', 'Seed'], ['size', 'u1', 'Under $1M'], ['backers', 'top', 'Top-tier backed'], ['source', 'linkedin', 'Hiring signal']]
+  const PICKS = [['room', 'room', 'Might have room'], ['days', '7', 'This week'], ['stage', 'Pre-seed', 'Pre-seed'], ['stage', 'Seed', 'Seed'], ['size', 'u1', 'Under $1M'], ['backers', 'top', 'Top-tier backed'], ['source', 'linkedin', 'Hiring signal']]
     .map(([k, v, label]) => {
       const n = el('b'); const btn = el('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', onclick: () => setF(k, S.f[k] === v ? DEFAULTS[k] : v) }, label, n);
       $('quick').append(btn);
@@ -864,10 +891,10 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     setF('view', b.dataset.view);
   }));
-  for (const [id, k] of [['fStage', 'stage'], ['fSector', 'sector'], ['fSize', 'size'], ['fBackers', 'backers'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort']]) $(id).addEventListener('change', (e) => setF(k, e.target.value));
+  for (const [id, k] of [['fStage', 'stage'], ['fSector', 'sector'], ['fSize', 'size'], ['fWhere', 'where'], ['fRoom', 'room'], ['fBackers', 'backers'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort']]) $(id).addEventListener('change', (e) => setF(k, e.target.value));
   let qT; $('fQ').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => setF('q', e.target.value), 150); });
   function applyFilters() {
-    for (const [id, k] of [['fStage', 'stage'], ['fSector', 'sector'], ['fSize', 'size'], ['fBackers', 'backers'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort'], ['fQ', 'q']]) {
+    for (const [id, k] of [['fStage', 'stage'], ['fSector', 'sector'], ['fSize', 'size'], ['fWhere', 'where'], ['fRoom', 'room'], ['fBackers', 'backers'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort'], ['fQ', 'q']]) {
       if ($(id).value !== S.f[k]) $(id).value = S.f[k];
     }
     for (const [id, k] of [['gSince', 'since'], ['gWhere', 'where'], ['gSort', 'sort'], ['gQ', 'q']]) if ($(id).value !== S.ff[k]) $(id).value = S.ff[k];
@@ -1078,11 +1105,13 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     try { Object.assign(S.ff, JSON.parse(store.get(FFILTERS) || '{}')); } catch { /* keep defaults */ }
     for (const k of Object.keys(FDEFAULTS)) if (typeof S.ff[k] !== 'string') S.ff[k] = FDEFAULTS[k];
     if (!['new', 'name'].includes(S.ff.sort)) S.ff.sort = 'new';
-    if (!['', 'bay', 'ny', 'boston', 'us'].includes(S.ff.where)) S.ff.where = '';
-    if (!['signal', 'new', 'old', 'small', 'big'].includes(S.f.sort)) S.f.sort = 'signal';
+    if (!['', 'bay', 'ny', 'boston', 'us'].includes(S.ff.where)) S.ff.where = 'us';
+    if (!['signal', 'new', 'old', 'small', 'big', 'place'].includes(S.f.sort)) S.f.sort = 'signal';
     if (S.f.sector === 'top') { S.f.sector = ''; S.f.backers = 'top'; }      // "Top-tier backed" used to live in the sector menu
     for (const k of Object.keys(DEFAULTS)) if (typeof S.f[k] !== 'string') S.f[k] = DEFAULTS[k];
     if (S.f.source === 'sec') S.f.source = '';
+    if (!['', 'us+', 'us', 'intl'].includes(S.f.where)) S.f.where = 'us+';
+    if (!['', 'room', 'open'].includes(S.f.room)) S.f.room = '';
     applyFilters();
     S.key = store.get(KEY); S.who = store.get(WHO);
     if (!S.key) return showGate();

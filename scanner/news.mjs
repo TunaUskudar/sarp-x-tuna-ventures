@@ -25,6 +25,11 @@ export const QUERIES = [
   core('intitle:leads (intitle:seed OR intitle:"pre-seed" OR intitle:"Series A") round'),
   core('"Y Combinator" startup raises (seed OR "pre-seed")'),
   core('startup "raises" "million" "led by" (seed OR "pre-seed")'),
+  // rounds still being raised, where an angel can still get in
+  core('"in talks to raise" (seed OR "pre-seed" OR "Series A") startup'),
+  core('("is raising" OR "looking to raise" OR "plans to raise" OR "seeks to raise") (seed OR "pre-seed") round startup'),
+  core('intitle:"to raise" (intitle:seed OR intitle:"pre-seed" OR intitle:"Series A")'),
+  core('"first close" (seed OR "pre-seed" OR "Series A") startup'),
   // by sector
   ...['AI', '"AI agents" OR agentic', 'fintech OR payments', 'healthtech OR "digital health"', 'biotech OR therapeutics', 'climate OR cleantech OR energy',
     'cybersecurity OR security', 'robotics OR drones', '"developer tools" OR devtools OR infrastructure', 'SaaS OR "B2B software"', 'crypto OR web3 OR stablecoin',
@@ -81,7 +86,7 @@ export function searches(days, now) {
 }
 
 // ---------------------------------------------------------------- reading a headline
-const VERB = '(?:has raised|raises|raised|raising|secures|secured|closes|closed|lands|landed|nabs|bags|bagged|snags|scores|banks|gets|receives|received|completes|announces|picks up|pulls in|brings in|hauls in|rakes in|locks in|wraps up|snaps up|nets|grabs|pockets|attracts|garners|scoops|collects|clinches|obtains|wins|emerges from stealth with|comes out of stealth with|exits stealth with|launches with|launches out of stealth with|debuts with)';
+const VERB = '(?:is in talks to raise|in talks to raise|is looking to raise|looking to raise|looks to raise|plans to raise|is planning to raise|aims to raise|seeks to raise|is seeking to raise|set to raise|is set to raise|is raising|to raise|has raised|raises|raised|raising|secures|secured|closes|closed|lands|landed|nabs|bags|bagged|snags|scores|banks|gets|receives|received|completes|announces|picks up|pulls in|brings in|hauls in|rakes in|locks in|wraps up|snaps up|nets|grabs|pockets|attracts|garners|scoops|collects|clinches|obtains|wins|emerges from stealth with|comes out of stealth with|exits stealth with|launches with|launches out of stealth with|debuts with)';
 const COMPANY_FIRST = new RegExp(`^(.{2,90}?)\\s+${VERB}\\s+(.*)$`, 'i');
 const INVESTOR_FIRST = /^(.{2,60}?)\s+(?:leads|led|co-leads|backs|backed|invests in|joins|doubles down on|bets on)\s+(.*)$/i;
 
@@ -181,13 +186,53 @@ const PLACES = { Indian: 'India', British: 'UK', UK: 'UK', German: 'Germany', Fr
   Polish: 'Poland', Estonian: 'Estonia', Irish: 'Ireland', Belgian: 'Belgium', Austrian: 'Austria', Portuguese: 'Portugal', Czech: 'Czechia', Vietnamese: 'Vietnam', Pakistani: 'Pakistan',
   Filipino: 'Philippines', 'South African': 'South Africa', Ghanaian: 'Ghana', Colombian: 'Colombia', Chilean: 'Chile', Argentine: 'Argentina', Croatian: 'Croatia', Greek: 'Greece',
   Romanian: 'Romania', Ukrainian: 'Ukraine', Lithuanian: 'Lithuania', Latvian: 'Latvia', Bulgarian: 'Bulgaria', Hungarian: 'Hungary', Malaysian: 'Malaysia', Thai: 'Thailand' };
-const PLACE_RE = new RegExp(`\\b(${Object.keys(PLACES).join('|')})\\b`);
+// US cities and states as headlines write them. A deal with one of these is a US deal.
+// "US" alone is left out: "expands into the US" and "US$5M" are mostly said of companies from elsewhere.
+const US_PLACES = { 'Silicon Valley': 'Silicon Valley', 'Bay Area': 'Bay Area',
+  'San Francisco': 'San Francisco', SF: 'San Francisco', 'Palo Alto': 'Palo Alto', 'San Jose': 'San Jose', 'Menlo Park': 'Menlo Park', 'Mountain View': 'Mountain View', Oakland: 'Oakland',
+  'New York': 'New York', NYC: 'New York', Brooklyn: 'New York', Manhattan: 'New York', Boston: 'Boston', 'Cambridge, MA': 'Boston', 'Los Angeles': 'Los Angeles', 'San Diego': 'San Diego',
+  Seattle: 'Seattle', Austin: 'Austin', Dallas: 'Dallas', Houston: 'Houston', Chicago: 'Chicago', Miami: 'Miami', Atlanta: 'Atlanta', Denver: 'Denver', Boulder: 'Boulder', Philadelphia: 'Philadelphia',
+  Pittsburgh: 'Pittsburgh', 'Washington, D.C.': 'Washington DC', 'Washington DC': 'Washington DC', 'D.C.': 'Washington DC', Baltimore: 'Baltimore', Detroit: 'Detroit', Minneapolis: 'Minneapolis',
+  Nashville: 'Nashville', Raleigh: 'Raleigh', Durham: 'Durham', Charlotte: 'Charlotte', 'Salt Lake City': 'Salt Lake City', Phoenix: 'Phoenix', Portland: 'Portland', Columbus: 'Columbus',
+  Cincinnati: 'Cincinnati', Cleveland: 'Cleveland', Indianapolis: 'Indianapolis', 'St. Louis': 'St. Louis', 'Kansas City': 'Kansas City', Tampa: 'Tampa', Orlando: 'Orlando', Sacramento: 'Sacramento',
+  California: 'California', Texas: 'Texas', Florida: 'Florida', Massachusetts: 'Massachusetts', Colorado: 'Colorado', Utah: 'Utah', Ohio: 'Ohio', Michigan: 'Michigan', Virginia: 'Virginia',
+  'North Carolina': 'North Carolina', Illinois: 'Illinois', Pennsylvania: 'Pennsylvania', Arizona: 'Arizona', Tennessee: 'Tennessee', Oregon: 'Oregon', Minnesota: 'Minnesota', Maryland: 'Maryland',
+  'New Jersey': 'New Jersey', Connecticut: 'Connecticut', Wisconsin: 'Wisconsin' };
+const US_NAMES = new Set([...Object.values(US_PLACES), 'United States']);
+const rx = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Longest first, so "New York" wins over "York"; no \b after "U.S." because the dot ends it.
+const PLACE_RE = new RegExp(`(?<![\\w-])(${[...Object.keys(US_PLACES), ...Object.keys(PLACES)].sort((x, y) => y.length - x.length).map(rx).join('|')})(?![\\w-])`);
+// "US-based Acme" does say where the company is.
+const placeOf = (word) => US_PLACES[word] || PLACES[word] || (/^(?:US|U\.S\.|USA|America)$/.test(word) ? 'United States' : '');
+
+// Outlets that cover one part of the world. A deal seen only in these is from there.
+const ABROAD = /Entrackr|Indian Startup|BW Disrupt|ET Entrepreneur|Economic Times|economictimes|YourStory|Inc42|Business Standard|Exchange4Media|Indian Retailer|SiliconIndia|Local Samosa|D2c Insider|Medical Buyer|VCCircle|Mint\b|Moneycontrol|UK Tech|UKTN|BusinessCloud|EU-Startups|Tech\.eu|Silicon Canals|Sifted|trendingtopics|The Recursive|Arageek|Wamda|jawlah|n24\.com\.tr|Webrazzi|LatamList|Contxto|Tech In Africa|Tech in Asia|Disrupt Africa|WeeTracker|TechCabal|Techpoint|TNGlobal|e27|DealStreetAsia|Startup Daily|SmartCompany|BetaKit|CTech|Calcalist|Geektime|36Kr|KrASIA|Bebeez|Maddyness|Gründerszene|Startbase|Silicon Republic|Irish Times|Business Post/i;
+const AT_HOME = /citybiz|GeekWire|AlleyWatch|Built In|Technical\.ly|dot\.LA|Hypepotamus|Refresh Miami|Business Journal|bizjournals|Crain|Inno\b|NewsBreak|BostInno|Boston Globe|Austin American|Seattle Times|Chicago Tribune|SFGATE|San Francisco Chronicle|Denver Post|Purpose Jobs|Startland|Silicon Prairie|MedCity/i;
+// 'US', 'Intl' or '' when nothing says: from the place in the headline, then the currency, then the outlets.
+// A place this file does not know ("Boise-based") decides nothing: it may well be a US town.
+const ABROAD_NAMES = new Set([...Object.values(PLACES), 'China', 'Europe', 'Africa', 'Asia', 'London', 'Berlin', 'Paris', 'Amsterdam', 'Stockholm', 'Helsinki', 'Copenhagen', 'Oslo', 'Madrid',
+  'Barcelona', 'Lisbon', 'Milan', 'Munich', 'Zurich', 'Vienna', 'Warsaw', 'Tallinn', 'Dublin', 'Istanbul', 'Dubai', 'Riyadh', 'Cairo', 'Lagos', 'Nairobi', 'Bengaluru', 'Bangalore', 'Mumbai',
+  'Delhi', 'New Delhi', 'Hyderabad', 'Chennai', 'Pune', 'Gurugram', 'Jaipur', 'Singapore', 'Jakarta', 'Tokyo', 'Seoul', 'Sydney', 'Melbourne', 'Toronto', 'Vancouver', 'Montreal', 'Tel Aviv',
+  'Kyiv', 'Prague', 'Brussels', 'Hamburg', 'Manchester', 'Edinburgh', 'Bristol', 'Hong Kong', 'Shanghai', 'Beijing', 'Shenzhen', 'Taiwan', 'Sao Paulo', 'São Paulo', 'Mexico City', 'Bogota']);
+export function regionOf(d) {
+  if (US_NAMES.has(d.location)) return 'US';
+  if (ABROAD_NAMES.has(d.location)) return 'Intl';
+  if (d.amount && d.currency && d.currency !== 'USD') return 'Intl';
+  const labels = (d.links || []).map((l) => l.label || '');
+  const abroad = labels.some((x) => ABROAD.test(x)), home = labels.some((x) => AT_HOME.test(x));
+  return abroad === home ? '' : home ? 'US' : 'Intl';
+}
+
+// Whether the round is still being raised ('open'), done ('closed'), or just announced ('').
+const OPEN_RE = /\bin talks\b|\b(?:is|are|now|currently) raising\b|\b(?:looks?|looking|plans?|planning|aims?|set|seeks?|seeking|hopes?) to raise\b|\bto raise\b|\b(?:first|initial) close\b|\btowards? (?:a |an |its )?(?:[$€£₹]|Rs\b)|\bopens? (?:its |a )?(?:\S+ )?(?:seed|pre-?seed|series a|funding) round\b|\bfirst tranche\b/i;
+const CLOSED_RE = /\boversubscribed\b|\bfinal close\b|\bcloses\b|\bclosed\b|\bcloses on\b|\bcompletes\b|\bwraps up\b/i;
+export const openOf = (text) => (OPEN_RE.test(text) ? 'open' : CLOSED_RE.test(text) ? 'closed' : '');
 
 // Places that appear as "Japan's ..." or "Amsterdam's ...".
 const WHERE = new Set([...Object.keys(PLACES), ...Object.values(PLACES), 'China', 'US', 'U.S.', 'America', 'Europe', 'Africa', 'Asia', 'London', 'Berlin', 'Paris', 'Amsterdam', 'Stockholm', 'Helsinki',
   'Copenhagen', 'Oslo', 'Madrid', 'Barcelona', 'Lisbon', 'Milan', 'Munich', 'Zurich', 'Vienna', 'Warsaw', 'Tallinn', 'Dublin', 'Istanbul', 'Dubai', 'Riyadh', 'Cairo', 'Lagos', 'Nairobi',
   'Bengaluru', 'Bangalore', 'Mumbai', 'Delhi', 'Singapore', 'Jakarta', 'Tokyo', 'Seoul', 'Sydney', 'Melbourne', 'Toronto', 'Vancouver', 'Montreal', 'Boston', 'Austin', 'Seattle', 'Miami',
-  'Chicago', 'Denver', 'Atlanta', 'NYC', 'SF', 'Brooklyn', 'Tel', 'Kyiv', 'Prague', 'Brussels', 'Hamburg', 'Cambridge', 'Oxford', 'Manchester', 'Edinburgh', 'Bristol']);
+  'Chicago', 'Denver', 'Atlanta', 'NYC', 'SF', 'Brooklyn', 'Tel', ...Object.keys(US_PLACES).filter((x) => !/[ .,]/.test(x)), 'Kyiv', 'Prague', 'Brussels', 'Hamburg', 'Cambridge', 'Oxford', 'Manchester', 'Edinburgh', 'Bristol']);
 const COMMON = /^(operator|owner|parent|unit|arm|subsidiary|spinoff|rival|team|founder|founders|maker|chief|scientist|engineer|investor|alumni|alum|veteran|veterans|duo|trio|brothers|sisters)$/i;
 const GENERIC = /^(startup|start-up|platform|company|firm|app|maker|developer|provider|venture|spinout|spin-off|unicorn|lab|studio|player|builder|pioneer|leader|specialist|[a-z]{2,10}tech)$/i;
 const NOT_A_NAME = /^(seed|pre-seed|angel|venture|series|funding|after|before|the|this|how|why|it|we|who|what|startup|startups|company|founder|founders|ceo|investors?|firm|fund|round|team|report|exclusive|breaking|update|here|these|new|former)$/i;
@@ -276,12 +321,15 @@ export function parseHeadline(title) {
   for (const t of top) if (!investors.includes(t)) investors = investors ? `${investors}, ${t}` : t;
 
   const usd = money ? money.usd : 0;
-  const place = clean.match(PLACE_RE);
+  // "Looking to raise a seed round? Here is how" is advice, not a company.
+  if (/\?/.test(clean) || /^(?:looking|planning|want|how|why|what|when|where|ready|need|time|here|who|ways?|tips?|founders?|startups?)$/i.test(who.name)) return null;
+  const place = clean.replace(who.name, '').match(PLACE_RE);      // not the "Boston" in "Boston Robotics"
+  const location = who.location ? placeOf(who.location) || who.location : place ? placeOf(place[1]) : '';
   return {
     name: who.name, amount: money ? money.amount : 0, currency: money ? money.currency : 'USD', usd,
     stage: stage || (usd ? (usd <= 1.5e6 ? 'Pre-seed' : usd <= 6e6 ? 'Seed' : usd <= 30e6 ? 'Series A' : 'Later') : ''), stageInferred: !stage,
     investors: tidyInvestors(investors), tier: top.length ? 1 : 0,
-    location: who.location || (place ? PLACES[place[1]] : ''),
+    location, open: openOf(clean),
     sector: sectorsOf(clean, who.name),
   };
 }

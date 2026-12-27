@@ -20,7 +20,7 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { slug } from '../lib/slug.js';
-import { FEEDS, searches, parseHeadline, tidyInvestors } from './news.mjs';
+import { FEEDS, searches, parseHeadline, tidyInvestors, regionOf } from './news.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,7 +99,7 @@ async function scanNews() {
         id: slug(h.name), name: h.name, sources: ['news'], date,
         stage: h.stage, stageInferred: h.stageInferred,
         amount: h.amount, currency: h.currency, usd: h.usd,
-        investors: h.investors, tier: h.tier, sector: h.sector, location: h.location,
+        investors: h.investors, tier: h.tier, sector: h.sector, location: h.location, open: h.open,
         about, summary: publisherless(title),
         links: [{ label: (isFeed ? label : tag(item, 'source')) || label, url: link }],
       });
@@ -181,6 +181,8 @@ function merge(all) {
       ...other, ...base,
       amount: base.amount || other.amount || 0, currency: base.amount ? base.currency : other.currency || base.currency, usd: base.amount ? base.usd || 0 : other.usd || 0,
       summary: pick('summary'), about: pick('about'), sector: pick('sector'), location: pick('location'),
+      // One headline saying the round closed settles it; otherwise any headline saying it is still open counts.
+      open: [base.open, other.open].includes('closed') ? 'closed' : pick('open'),
       investors: backers, tier: Math.max(base.tier || 0, other.tier || 0),
       sources: [...new Set([...prev.sources, ...d.sources])], links,
       // The first sighting is the date that matters: how long the round has been public.
@@ -197,7 +199,7 @@ function reread(d) {
   const h = parseHeadline(d.summary);
   if (!h || h.stage === 'Later' || h.usd > 60e6) return null;
   return { ...d, id: slug(h.name), name: h.name, usd: d.usd || h.usd, tier: Math.max(d.tier || 0, h.tier), investors: tidyInvestors(d.investors || h.investors),
-    sector: h.sector || d.sector || '', location: h.location || d.location || '' };
+    sector: h.sector || d.sector || '', location: h.location || d.location || '', open: h.open || d.open || '' };
 }
 
 async function main() {
@@ -209,7 +211,8 @@ async function main() {
   try { old = (JSON.parse(await readFile(DATA, 'utf8')).deals || []).map(reread).filter(Boolean); } catch { /* first run */ }
   const deals = merge([...old, ...found])
     .filter((d) => daysAgo(d.date) <= KEEP_DAYS)
-    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+    .map((d) => ({ ...d, region: regionOf(d) }));
   await mkdir(path.dirname(DATA), { recursive: true });
   // One deal per line, so each day's commit shows only the companies that changed.
   await writeFile(DATA, `{"scannedAt":${JSON.stringify(NOW.toISOString())},"deals":[\n${deals.map((d) => JSON.stringify(d)).join(',\n')}\n]}\n`);
