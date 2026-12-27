@@ -171,6 +171,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 /* sources and footer */
 .sources { display: flex; flex-direction: column; gap: 28px; }
 .sources ul { list-style: none; margin: 0; padding: 0 clamp(16px, 2.4vw, 30px); border: 1px solid var(--ink); background: var(--card); }
+.sources li[hidden] { display: none; }
 .sources li { display: grid; grid-template-columns: 15rem 9.5rem minmax(0, 1fr); gap: 6px 28px; padding: 24px 0; border-top: 1px solid var(--ink); align-items: baseline; }
 .sources li:first-child { border-top: 0; }
 .sources strong { font: 700 20px/1.2 var(--sans); }
@@ -308,7 +309,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     <ul>
       <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Several hundred Google News searches a day, by round type, sector, region and outlet, plus the feeds of the startup press. Company, amount, stage and backers are read from the headline, so check the article before you act on one.</span></li>
       <li><strong>LinkedIn</strong><span class="state on">On demand</span><span>The Scan button looks for startups posting founding roles, through a third-party LinkedIn API. It runs only when one of you clicks it.</span></li>
-      <li><strong>Deep research</strong><span class="state on">On demand</span><span>The Research button in a company's details has Claude search the web and write a competitive brief: what the company does, founders, backers, competitors, market, risks and questions to ask, with its sources. It runs only when one of you clicks it.</span></li>
+      <li id="rsSource" hidden><strong>Deep research</strong><span class="state on">On demand</span><span>The Research button in a company's details has Claude search the web and write a competitive brief: what the company does, founders, backers, competitors, market, risks and questions to ask, with its sources. It runs only when one of you clicks it.</span></li>
       <li><strong>Crunchbase</strong><span class="state off">Needs a key</span><span>Funding rounds join the daily scan once a Crunchbase API key is saved in the repository's secrets. Until then each deal has a one-click Crunchbase search.</span></li>
       <li><strong>PitchBook</strong><span class="state off">Lookup only</span><span>Subscription data with no public feed. Each deal has a one-click PitchBook profile search.</span></li>
       <li><strong>Daily refresh</strong><span class="state on">Automatic</span><span>A GitHub Action reruns the news scan every morning and commits the new deals. Companies stay listed for 45 days.</span></li>
@@ -567,6 +568,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   }
   function researchBox(d) {
     const R = S.rs; const run = R.running.get(d.id); const brief = R.briefs.get(d.id); const err = R.errors.get(d.id);
+    // With no Anthropic key on the server there is nothing to run, so the box shows only for briefs saved earlier.
+    if (!R.configured && !brief && !(R.shared && R.index.has(d.id))) return null;
     const box = el('section', { class: 'brief', id: 'rs-' + d.id, 'aria-label': 'Deep research on ' + d.name }, el('h3', { class: 'label', text: 'Deep research' }));
     const button = (text, refresh, ghost) => el('button', { class: 'btn small' + (ghost ? ' ghost' : ''), type: 'button', disabled: !R.configured, text, onclick: () => runResearch(d, refresh) });
     const off = !R.ok ? 'Deep research could not be reached. Reload to retry.' : R.configured ? '' : 'Not connected yet. Add ANTHROPIC_API_KEY in the Vercel project settings, then redeploy.';
@@ -775,6 +778,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     const R = S.rs; R.ok = !!t; R.configured = !!(t && t.configured); R.shared = !!(t && t.shared);
     if (!R.shared) R.briefs = new Map(Object.entries(localBriefs()).filter(([, b]) => b && typeof b.text === 'string'));
     R.index = new Map(R.shared ? Object.entries(t.index || {}) : [...R.briefs].map(([id, b]) => [id, { at: b.at, by: b.by }]));
+    $('rsSource').hidden = !R.configured;
   }
   function keepBrief(brief, shared) {
     const R = S.rs;
@@ -785,7 +789,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   }
   function redraw(id) {
     const box = $('rs-' + id); const d = S.deals.find((x) => x.id === id);
-    if (box && d) box.replaceWith(researchBox(d));
+    const next = box && d && researchBox(d);
+    if (next) box.replaceWith(next); else if (box) box.remove();
     // Mark the row as researched without redrawing the list under the reader.
     const brow = S.rs.index.has(id) && $('list').querySelector('.deal[data-id="' + CSS.escape(id) + '"] .eyebrow');
     if (brow && !brow.querySelector('.researched')) brow.append(el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 'is-open researched', text: 'Researched' }));

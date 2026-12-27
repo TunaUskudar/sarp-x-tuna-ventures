@@ -43,7 +43,7 @@ scripts/dev.mjs       local preview server
    Without it the Scan button stays off. With Redis connected, what a scan finds is shared with the team.
 5. For deep research, add an Anthropic API key as `ANTHROPIC_API_KEY`. Create the key in the
    [Claude Console](https://platform.claude.com) (a separate account from claude.ai, billed by usage), and
-   turn on web search for the organization there. Without the key the Research button stays off. With Redis
+   turn on web search for the organization there. Without the key the Research box is hidden and nothing is spent. With Redis
    connected, briefs are shared with the team; otherwise each brief stays in the browser that ran it.
 6. Redeploy so the variables take effect.
 
