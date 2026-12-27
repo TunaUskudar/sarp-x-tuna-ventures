@@ -30,6 +30,7 @@ export const QUERIES = [
     'cybersecurity OR security', 'robotics OR drones', '"developer tools" OR devtools OR infrastructure', 'SaaS OR "B2B software"', 'crypto OR web3 OR stablecoin',
     'defense OR "defence tech"', 'space OR satellite', 'edtech', 'proptech OR "construction tech"', 'legaltech OR "legal AI"', 'insurtech', 'logistics OR "supply chain"',
     'agritech OR foodtech', 'gaming', 'semiconductor OR chip OR quantum', 'medtech OR "medical device"', 'mobility OR EV', 'marketplace OR "e-commerce"', '"HR tech" OR recruiting',
+    'manufacturing OR industrial', 'consumer OR "D2C" OR creator',
   ].map((s) => wide(`intitle:raises ${EARLY} (${s})`)),
   // by region
   ...['London OR UK', 'Berlin OR Germany OR Munich', 'Paris OR France', 'Stockholm OR Helsinki OR Copenhagen OR Oslo', 'Amsterdam OR Netherlands OR Belgium', 'Spain OR Italy OR Portugal',
@@ -126,30 +127,54 @@ export function tidyInvestors(text) {
 export const topInvestors = (text) => [...new Set(String(text).match(TOP_RE) || [])];
 
 const SECTORS = [
-  [/\bAI\b|\bA\.I\.|artificial intelligence|\bLLMs?\b|agentic|\bagents?\b|machine learning|GenAI|generative/i, 'AI'],
-  [/fintech|payments?|banking|neobank|lending|credit|wealth|stablecoin|treasury|accounting/i, 'Fintech'],
-  [/biotech|therapeutics|drug|pharma|genom|protein|oncology|longevity/i, 'Biotech'],
-  [/health|medical|clinic|patient|care\b|medtech|diagnos|mental/i, 'Health'],
-  [/climate|carbon|energy|solar|battery|batteries|cleantech|sustainab|nuclear|fusion|recycl/i, 'Climate & energy'],
-  [/cyber|security|fraud|identity/i, 'Security'],
-  [/robot|drone|autonomous|humanoid/i, 'Robotics'],
-  [/crypto|web3|blockchain|DeFi|token|on-?chain/i, 'Crypto'],
+  [/\bAI\b|\bA\.I\.|artificial intelligence|\bLLMs?\b|agentic|\bagents?\b|machine learning|GenAI|generative|copilot|chatbot/i, 'AI'],
+  [/fintech|payments?|banking|neobank|lending|\bloans?\b|credit|wealth|stablecoin|treasury|accounting|\btax\b|invoic|expense|remittance|BNPL|trading|investing|prediction market/i, 'Fintech'],
+  [/biotech|therapeutics|drug|pharma|genom|protein|oncology|longevity|biomanufactur|\bDNA\b|\bRNA\b|\bcell\b|\bgene\b|enzyme|microbiome|vaccine|antibod/i, 'Biotech'],
+  [/health|medical|clinic|patient|\bcare\b|medtech|diagnos|mental|orthop|dialysis|blood|surger|surgic|cancer|tumou?r|hospital|dental|wellness|fitness|nurs|fertility|opioid/i, 'Health'],
+  [/climate|carbon|energy|solar|battery|batteries|cleantech|sustainab|nuclear|fusion|recycl|geothermal|hydrogen|CO[₂2]\b|\bgrid\b|renewable|\bwind\b|emission|\bwaste\b|\bwater\b/i, 'Climate & energy'],
+  [/cyber|security|fraud|identity|deepfake/i, 'Security'],
+  [/robot|drone|autonomous|humanoid|physical AI/i, 'Robotics'],
+  [/crypto|web3|blockchain|DeFi|token|on-?chain|Solana|Ethereum|Bitcoin/i, 'Crypto'],
   [/defen[cs]e|military|dual-use/i, 'Defense'],
-  [/\bspace\b|satellite|orbital|launch vehicle/i, 'Space'],
-  [/edtech|education|learning|tutor/i, 'Education'],
-  [/proptech|real estate|construction|housing|mortgage/i, 'Property'],
-  [/legal|law firms?|compliance|regtech/i, 'Legal & compliance'],
+  [/\bspace\b|satellite|orbital|launch vehicle|aerospace/i, 'Space'],
+  [/edtech|education|e-?learning|online learning|tutor|students?\b|school/i, 'Education'],
+  [/proptech|real estate|construction|housing|mortgage|home ?build|rental|landlord/i, 'Property'],
+  [/legal|law firms?|lawyers?|compliance|regtech/i, 'Legal & compliance'],
   [/insur/i, 'Insurance'],
-  [/logistics|supply chain|freight|shipping|warehouse|procurement/i, 'Logistics'],
-  [/agri|farm|food|restaurant|beverage/i, 'Food & agri'],
+  [/logistics|supply chain|freight|shipping|warehouse|procurement|last-mile/i, 'Logistics'],
+  [/agri|farm|food|restaurant|beverage|\btea\b|coffee|matcha|\beggs?\b|grocery|\bQSR\b|snack|dairy|\bmeat\b|nutrition|kitchen/i, 'Food & agri'],
   [/gaming|\bgames?\b|esports/i, 'Gaming'],
-  [/chip|semiconductor|quantum|photonic|hardware/i, 'Deep tech'],
+  [/chip|semiconductor|quantum|photonic|hardware|sensors?\b/i, 'Deep tech'],
   [/developer|devtool|infrastructure|cloud|open-source|open source|database|\bAPIs?\b|observability/i, 'Dev tools'],
-  [/e-?commerce|retail|consumer|marketplace|shopping|fashion|beauty/i, 'Commerce'],
+  [/manufactur|factory|industrial|\bmetals?\b|mining|\bmaterials\b|3D print|steel|chemical/i, 'Industrial'],
+  [/e-?commerce|retail|marketplace|shopping|fashion|beauty|skincare|fragrance|cosmetic|apparel|jewel|luxury/i, 'Commerce'],
+  [/consumer|\bD2C\b|\bDTC\b|\bbrands?\b|social app|social network|creator|\bmedia\b|music|video|streaming|dating|sports?\b|travel/i, 'Consumer & media'],
   [/\bHR\b|recruit|hiring|workforce|payroll|talent/i, 'HR'],
-  [/mobility|\bEVs?\b|automotive|electric vehicle|aviation/i, 'Mobility'],
+  [/mobility|\bEVs?\b|automotive|electric vehicle|aviation|\brail(?:s|way)?\b|truck|fleet|eVTOL|aircraft/i, 'Mobility'],
   [/SaaS|software|B2B|enterprise|workflow|automation|productivity|sales|marketing|analytics/i, 'Software'],
 ];
+// A company's own name often says what it does: "Wally Health", "Beacon Photonics", "Scry Bio".
+const NAME_SECTORS = [
+  [/\bAI$|\bAI\b|Intelligence$/, 'AI'],
+  [/\b(?:Bio|Biosciences?|Biotech|Biologics|Therapeutics|Pharma|Genomics|Biomedical)\b/, 'Biotech'],
+  [/\b(?:Health|Healthcare|Medical|Care|Diagnostics|Orthopaedics|Orthopedics|Med|Clinic)\b|Dx$/, 'Health'],
+  [/\b(?:Robotics|Robots)\b/, 'Robotics'],
+  [/\b(?:Semiconductors?|Photonics|Quantum|Microsystems)\b/, 'Deep tech'],
+  [/\b(?:Foods?|Farms?|Agri|Agro|Kitchens?)\b/, 'Food & agri'],
+  [/\b(?:Energy|Solar|Power|Carbon|Hydrogen|Climate)\b/, 'Climate & energy'],
+  [/\b(?:Space|Aerospace|Orbital)\b/, 'Space'],
+  [/\b(?:Security|Cyber)\b/, 'Security'],
+  [/\b(?:Pay|Payments|Finance|Financial|Bank|Capital|Money)\b/, 'Fintech'],
+  [/\b(?:Games|Gaming)\b/, 'Gaming'],
+  [/\b(?:Legal|Law)\b/, 'Legal & compliance'],
+  [/\b(?:Motors|Mobility|Aviation)\b/, 'Mobility'],
+  [/\b(?:Metals|Materials|Manufacturing|Industries)\b/, 'Industrial'],
+];
+export function sectorsOf(text, name) {
+  const found = SECTORS.filter(([re]) => re.test(String(text).replace(name, ''))).slice(0, 2).map(([, label]) => label);
+  if (!found.length) { const hit = NAME_SECTORS.find(([re]) => re.test(name)); if (hit) found.push(hit[1]); }
+  return found.join(', ');
+}
 const PLACES = { Indian: 'India', British: 'UK', UK: 'UK', German: 'Germany', French: 'France', Dutch: 'Netherlands', Swedish: 'Sweden', Israeli: 'Israel', Turkish: 'Turkey', Nigerian: 'Nigeria',
   Kenyan: 'Kenya', Egyptian: 'Egypt', Saudi: 'Saudi Arabia', Emirati: 'UAE', UAE: 'UAE', Singaporean: 'Singapore', Indonesian: 'Indonesia', Brazilian: 'Brazil', Mexican: 'Mexico', Canadian: 'Canada',
   Australian: 'Australia', Japanese: 'Japan', Korean: 'South Korea', Spanish: 'Spain', Italian: 'Italy', Swiss: 'Switzerland', Danish: 'Denmark', Finnish: 'Finland', Norwegian: 'Norway',
@@ -167,7 +192,7 @@ const COMMON = /^(operator|owner|parent|unit|arm|subsidiary|spinoff|rival|team|f
 const GENERIC = /^(startup|start-up|platform|company|firm|app|maker|developer|provider|venture|spinout|spin-off|unicorn|lab|studio|player|builder|pioneer|leader|specialist|[a-z]{2,10}tech)$/i;
 const NOT_A_NAME = /^(seed|pre-seed|angel|venture|series|funding|after|before|the|this|how|why|it|we|who|what|startup|startups|company|founder|founders|ceo|investors?|firm|fund|round|team|report|exclusive|breaking|update|here|these|new|former)$/i;
 // Money raised that is not a startup round.
-const NOT_A_ROUND = /\b(charity|campaign|fundraiser|donat\w+|non-?profit|church|election|senat\w+|congress\w*|candidate|gofundme|price target|dividend|guidance|outlook|forecast|stake|IPO|shares?|stock|notes|bonds?|credit facility|debt financing|loan|awareness|concerns?|questions?|eyebrows|alarm|bar|stakes|rates?|prices?|tariffs?|victims|scholarship|auction|telethon|placement|offering|warrants|TSXV?|NASDAQ|NYSE|OTC|seed supply|seed bank|seed compan\w+|seeds)\b/i;
+const NOT_A_ROUND = /\b(charity|campaign|fundraiser|donat\w+|non-?profit|church|election|senat\w+|congress\w*|candidate|gofundme|price target|dividend|guidance|outlook|forecast|stake|IPO|shares?|stock|notes|bonds?|credit facility|debt financing|loan|awareness|concerns?|questions?|fears?|doubts?|shortages?|drought|eyebrows|alarm|bar|stakes|rates?|prices?|tariffs?|victims|scholarship|auction|telethon|placement|offering|warrants|TSXV?|NASDAQ|NYSE|OTC|seed supply|seed bank|seed compan\w+|seeds)\b/i;
 // "Seed" in the sporting sense.
 const SPORT = /\b(No\.?\s?\d+\s+seed|#\d+\s+seed|top[- ]seed\w*|\d(st|nd|rd|th)[- ]seed|seed(ed|ing)\b|NCAA|NFL|NBA|UAAP|tournament|championship|playoffs?|bracket|volleyball|soccer|basketball|football|baseball|softball|hockey|tennis|golf|wrestling|lacrosse|Q-School|unbeaten|semifinals?|quarterfinals?|regionals?|postseason)\b/i;
 const FUND_CLOSE = /\b(fund\s+[ivx\d]+|(first|second|third|new|debut|maiden|inaugural|flagship)\s+fund|closes?\s+[^,]*\bfund\b|for\s+[^,]*\bfund\b|fund\s+to\s+(back|invest))/i;
@@ -257,6 +282,6 @@ export function parseHeadline(title) {
     stage: stage || (usd ? (usd <= 1.5e6 ? 'Pre-seed' : usd <= 6e6 ? 'Seed' : usd <= 30e6 ? 'Series A' : 'Later') : ''), stageInferred: !stage,
     investors: tidyInvestors(investors), tier: top.length ? 1 : 0,
     location: who.location || (place ? PLACES[place[1]] : ''),
-    sector: SECTORS.filter(([re]) => re.test(clean.replace(who.name, ''))).slice(0, 2).map(([, label]) => label).join(', '),
+    sector: sectorsOf(clean, who.name),
   };
 }

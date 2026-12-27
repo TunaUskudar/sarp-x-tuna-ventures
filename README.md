@@ -7,7 +7,7 @@ ranks them by how early they are, and lets the team share a pipeline status and 
 
 | Source | How |
 |---|---|
-| Funding news | Scanned daily. About a hundred Google News searches a day (by round type, sector, region and outlet, in short date windows) plus the feeds of the startup press. Company, amount, stage, backers, sector and location are read from the headline; feeds also give a one-line description. `scanner/news.mjs` holds the search list and the headline reader. |
+| Funding news | Scanned daily. About a hundred Google News searches a day (by round type, sector, region and outlet, in short date windows) plus the feeds of the startup press. Company, amount, stage, backers and location are read from the headline; feeds also give a one-line description. Sector comes from the headline, then the company's name; a company whose headline names neither stays untagged. `scanner/news.mjs` holds the search list and the headline reader. |
 | LinkedIn | On demand. The **Scan LinkedIn** button on the site searches job posts for founding roles through [linkedinscraperapi.com](https://linkedinscraperapi.com). It runs only on a click: one API request per role, six roles at most. |
 | Deep research | On demand. The **Research** button in a company's details has Claude search the web and write a competitive brief (what the company does, founders, backers, a competitor table, market, risks, questions for the founder) with numbered sources. It runs only on a click, one company at a time, and a saved brief is never paid for twice. `api/research.js` holds the prompt. |
 | Crunchbase | Optional. With a paid Crunchbase API key the daily scan also pulls funding rounds. Without one, each deal has a one-click Crunchbase search. |
