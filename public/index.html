@@ -164,6 +164,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .links a:hover { background: var(--ink); color: #fff; }
 .more label.label { display: block; margin-bottom: 10px; color: var(--muted); }
 .note { display: block; width: 100%; min-height: 104px; padding: 14px 16px; border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); resize: vertical; font: 400 17px/1.45 var(--serif); }
+.shortlist { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: -6px 0 22px; }
+.shortlist .saved { margin-top: 0; }
 .saved { display: block; min-height: 1.3em; margin-top: 6px; font-size: 13.5px; color: var(--muted); }
 .brief { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid var(--soft); min-width: 0; }
 .more p.brief-note { font-size: 16.5px; color: var(--muted); max-width: 68ch; margin-bottom: 16px; }
@@ -419,6 +421,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     open: null, limit: 120, drafts: {}, pending: false,
     // Deep research: which companies have a brief, the briefs opened so far, and runs in progress.
     rs: { ok: false, configured: false, shared: false, index: new Map(), briefs: new Map(), running: new Map(), errors: new Map(), missing: new Set() },
+    // Shortlist to Notion: whether it is set up, and which companies already have a Deal Flow page.
+    nt: { configured: false, items: new Map(), busy: new Set() },
   };
 
   // ---------- formatting
@@ -601,8 +605,48 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
         facts.length ? el('dl', { class: 'facts' }, facts) : null),
       el('div', null,
         el('h3', { class: 'label', text: 'Look it up' }), el('div', { class: 'links' }, lookups(d)),
+        shortlistBox(d),
         el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved),
       researchBox(d));
+  }
+
+  // ---------- shortlist: one click puts the company into the Notion "Deal Flow" database
+  function shortlistBox(d) {
+    const N = S.nt;
+    if (!N.configured) return null;
+    const url = N.items.get(d.id);
+    const msg = el('span', { class: 'saved', role: 'status' });
+    if (url) return el('div', { class: 'shortlist' },
+      el('a', { class: 'btn small ghost', href: url, target: '_blank', rel: 'noopener', text: 'Open in Notion' }),
+      el('span', { class: 'saved', text: 'Shortlisted in Deal Flow' }));
+    const btn = el('button', { class: 'btn small', type: 'button', disabled: N.busy.has(d.id) || !S.canWrite,
+      text: N.busy.has(d.id) ? 'Sending…' : 'Shortlist to Notion', onclick: () => shortlist(d, btn, msg) });
+    return el('div', { class: 'shortlist' }, btn, msg);
+  }
+  async function shortlist(d, btn, msg) {
+    const N = S.nt;
+    if (N.busy.has(d.id)) return;
+    N.busy.add(d.id); btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
+    const tr = S.track.get(d.id) || {};
+    const link = (d.links[0] && d.links[0].url) || '';
+    try {
+      const out = await api('/api/notion', { method: 'POST', body: JSON.stringify({
+        id: d.id, name: d.name, stage: d.stage, amount: d.amount, currency: d.currency, sector: d.sector,
+        summary: d.summary, about: d.about, investors: d.investors, location: d.location, link,
+        note: S.drafts[d.id] != null ? S.drafts[d.id] : str(tr.note, 4000), by: S.who }) });
+      N.items.set(d.id, out.url);
+      // Shortlisting also means we are watching it.
+      if (!statusOf(d.id)) { saveTrack(d, { status: 'watching' }); const sel = $('st-' + d.id); if (sel) { sel.value = 'watching'; sel.setAttribute('data-v', 'watching'); } tiles(); }
+      const box = btn.closest('.shortlist'); if (box) box.replaceWith(shortlistBox(d));
+    } catch (e) {
+      if (e.code === 'passcode') throw e;
+      btn.disabled = false; btn.textContent = 'Shortlist to Notion'; msg.textContent = e.message || 'Could not reach Notion. Try again.';
+    } finally { N.busy.delete(d.id); }
+  }
+  async function loadNotion() {
+    let t; try { t = await api('/api/notion'); } catch (e) { if (e.code === 'passcode') throw e; t = null; }
+    S.nt.configured = !!(t && t.configured);
+    S.nt.items = new Map(Object.entries((t && t.items) || {}).filter(([, u]) => typeof u === 'string' && /^https:\/\//.test(u)));
   }
 
   // ---------- deep research brief: a small markdown reader, then the box in a company's details
@@ -958,7 +1002,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     const data = await api('/api/deals');
     S.docs = [{ scannedAt: data.scannedAt, deals: data.deals }, { deals: [] }];
     S.loaded = true;
-    await Promise.all([loadTracking(), loadSignals(), loadResearch(), loadFounders()]);
+    await Promise.all([loadTracking(), loadSignals(), loadResearch(), loadFounders(), loadNotion()]);
     rebuild();
     $('lockBtn').hidden = false;
     render(true);

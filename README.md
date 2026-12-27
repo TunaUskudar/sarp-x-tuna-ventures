@@ -46,7 +46,15 @@ scripts/dev.mjs       local preview server
    [Claude Console](https://platform.claude.com) (a separate account from claude.ai, billed by usage), and
    turn on web search for the organization there. Without the key the Research box is hidden and nothing is spent. With Redis
    connected, briefs are shared with the team; otherwise each brief stays in the browser that ran it.
-6. Redeploy so the variables take effect.
+6. To shortlist companies into Notion with one click, create an internal integration at
+   [notion.so/profile/integrations](https://www.notion.so/profile/integrations) (Capabilities: Read content,
+   Insert content), copy its secret and add it as `NOTION_TOKEN`. Then open the **Deal Flow** database in
+   Notion, choose **••• > Connections** and add the integration. A **Shortlist to Notion** button then
+   appears in each company's details. It creates a Deal Flow page with Status *Sourced*, Found Via
+   *Deal Radar*, the round, sector, one-liner, source link and your notes, and marks the company
+   *Watching*. A company already in Deal Flow (same name) is linked, not added twice. To point at another
+   database, set `NOTION_DATA_SOURCE_ID`. Without the token the button stays hidden.
+7. Redeploy so the variables take effect.
 
 A research run takes a few minutes, so `vercel.json` lets `api/research.js` run for up to 300 seconds.
 The brief is written by `claude-opus-5-6`, which needs the Anthropic organization's default 30-day data
