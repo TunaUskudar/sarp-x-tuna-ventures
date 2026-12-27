@@ -16,13 +16,17 @@ const HASH = 'radar:linkedin';
 const MAX_ROLES = 3;
 const KEEP_DAYS = 45;
 const FOUNDING = /\bfound(ing|er)\b|\bfirst (hire|engineer|employee|designer|salesperson)\b/i;
+// Agencies post founding roles for clients they do not name, which says nothing about who raised.
+const RECRUITER = /\b(recruit\w*|staffing|talent|search|headhunt\w*|jobot|cybercoders|aimhire|investigo|hired?|careers?|jobs?)\b|\bhunt$/i;
 const REFUSED = { 401: 'The LinkedIn API key was refused. Check LINKEDIN_API_KEY.', 402: 'The LinkedIn API account is out of credits.', 429: 'The LinkedIn API rate limit was hit. Try again in a minute.' };
 const str = (v, max) => (typeof v === 'string' ? v : '').trim().slice(0, max);
 const https = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u.split('?')[0] : '');
 
 async function search(keywords, location) {
   const url = `${BASE}/linkedin/search?keywords=${encodeURIComponent(keywords)}&location=${encodeURIComponent(location)}&api_key=${encodeURIComponent(process.env.LINKEDIN_API_KEY)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+  let res;
+  try { res = await fetch(url, { signal: AbortSignal.timeout(25000) }); }
+  catch { throw new Error('LinkedIn could not be reached. Try again.'); }
   if (!res.ok) throw new Error(REFUSED[res.status] || `LinkedIn search failed (${res.status}).`);
   const body = await res.json();
   return Array.isArray(body.results) ? body.results : [];
@@ -31,13 +35,18 @@ async function search(keywords, location) {
 // Job cards -> one row per company, in the same shape as the deals the daily scan writes.
 function toDeals(cards, role, today) {
   const wantFounding = /found/i.test(role);
+  const cutoff = new Date(Date.parse(today) - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
   const out = new Map();
   for (const c of cards) {
-    const name = str(c.company, 80); const title = str(c.title, 100);
+    // "Avent (YC S25)" -> name "Avent", with the accelerator batch kept as a tag.
+    const raw = str(c.company, 80); const title = str(c.title, 100);
+    const batch = (raw.match(/\((YC [A-Z]\d\d)\)/) || [])[1] || '';
+    const name = raw.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
     const id = slug(name);
-    if (!id || !title || (wantFounding && !FOUNDING.test(title))) continue;
+    if (!id || !title || RECRUITER.test(name) || (wantFounding && !FOUNDING.test(title))) continue;
     const date = /^\d{4}-\d\d-\d\d$/.test(c.posted_date) ? c.posted_date : today;
-    const d = out.get(id) || { id, name, sources: ['linkedin'], date, stage: '', amount: 0, location: str(c.location, 60), roles: [], links: [] };
+    if (date < cutoff) continue;                                   // an old post is not a fresh signal
+    const d = out.get(id) || { id, name, sources: ['linkedin'], date, stage: '', amount: 0, sector: batch, location: str(c.location, 60), roles: [], links: [] };
     if (!d.roles.includes(title)) d.roles.push(title);
     if (date > d.date) d.date = date;
     for (const [label, url] of [['Job post', https(c.url)], ['LinkedIn page', https(c.company_url)]]) {
