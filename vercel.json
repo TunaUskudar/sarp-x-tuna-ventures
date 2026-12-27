@@ -4,6 +4,9 @@
     "api/deals.js": {
       "includeFiles": "data/deals.json"
     },
+    "api/founders.js": {
+      "includeFiles": "data/founders.json"
+    },
     "api/linkedin.js": {
       "maxDuration": 30
     },
