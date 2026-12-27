@@ -1,0 +1,10 @@
+{
+  "name": "deal-radar",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "scan": "node scanner/scan.mjs"
+  }
+}

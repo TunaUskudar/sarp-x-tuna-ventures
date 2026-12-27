@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal radar</title>
+<meta name="description" content="Private deal-flow tracker: new startup rounds from SEC Form D filings and funding news.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a filing docket. One dense ruled list; the only colour on a row is the
+   allocation bar, whose striped part is the money still unsold. */
+:root {
+  --paper: #ECEFEA;
+  --surface: #F8FAF6;
+  --ink: #12201C;
+  --muted: #586862;
+  --line: #C9D2CB;
+  --accent: #1E4FD6;
+  --on-accent: #FFFFFF;
+  --open: #0A7A4A;
+  --warn: #9A5600;
+  --display: "Archivo", "Arial Narrow", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0D1513; --surface: #141E1B; --ink: #E3EBE6; --muted: #91A29B; --line: #27342F;
+    --accent: #8FABFF; --on-accent: #0D1513; --open: #4FD39A; --warn: #E8AA52;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0D1513; --surface: #141E1B; --ink: #E3EBE6; --muted: #91A29B; --line: #27342F;
+  --accent: #8FABFF; --on-accent: #0D1513; --open: #4FD39A; --warn: #E8AA52;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 22px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+.label { font: 600 11.5px/1.2 var(--display); font-stretch: 75%; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* masthead */
+.mast { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; }
+.mast h1 { margin: 0; font: 800 clamp(34px, 6vw, 56px)/.95 var(--display); font-stretch: 125%; letter-spacing: -.02em; text-wrap: balance; }
+.mast p { margin: 10px 0 0; max-width: 52ch; color: var(--muted); }
+.stamp { text-align: right; color: var(--muted); font-size: 13px; }
+.stamp strong { display: block; color: var(--ink); font-weight: 500; font-family: var(--mono); font-size: 13px; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); background: var(--surface); }
+.tile { padding: 14px 16px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tile:first-child { border-left: 0; }
+.tile b { font: 700 30px/1 var(--display); font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.tile.is-open b { color: var(--open); }
+.tile small { color: var(--muted); font-size: 12.5px; }
+
+/* passcode gate */
+.gate { width: min(26rem, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.gate::backdrop { background: color-mix(in srgb, var(--paper) 88%, transparent); }
+.gate h2 { margin: 0 0 6px; font: 800 24px/1.1 var(--display); font-stretch: 118%; }
+.gate p { margin: 0 0 16px; color: var(--muted); }
+.gate form { display: flex; flex-direction: column; gap: 14px; }
+.gate label { display: flex; flex-direction: column; gap: 6px; }
+.gate .msg { margin: 0; min-height: 1.4em; color: var(--warn); font-size: 13.5px; }
+.field { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; width: 100%; }
+.btn { height: 38px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.small { height: 28px; padding: 0 10px; font-size: 12.5px; margin-top: 6px; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; }
+.controls label, .controls .ctl { display: flex; flex-direction: column; gap: 6px; }
+.controls .grow { flex: 1 1 200px; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: var(--surface); }
+.seg button { height: 36px; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: transparent; cursor: pointer; white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+.count { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* docket */
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--surface); }
+.deal { display: grid; grid-template-columns: 3.4rem minmax(0, 1.4fr) minmax(0, 1.25fr) 7rem 8.6rem; gap: 6px 18px; align-items: start; padding: 14px 16px; border-top: 1px solid var(--line); }
+.deal:first-child { border-top: 0; }
+.deal.has-open { box-shadow: inset 3px 0 0 var(--open); }
+.deal.is-passed { opacity: .55; }
+.score { width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 3px; font: 700 20px/1 var(--display); font-stretch: 112%; font-variant-numeric: tabular-nums; color: var(--muted); }
+.score.mid { border-color: var(--ink); color: var(--ink); }
+.score.top { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.name { display: block; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 700 18px/1.2 var(--display); font-stretch: 100%; overflow-wrap: anywhere; }
+.name:hover { color: var(--accent); }
+.name::after { content: " +"; color: var(--muted); font-weight: 400; }
+.name[aria-expanded="true"]::after { content: " \2212"; }
+.meta { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.round { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.round-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.chip { display: inline-block; padding: 2px 7px; border: 1px solid var(--line); border-radius: 2px; font: 600 11.5px/1.3 var(--display); font-stretch: 80%; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.chip.open { border-color: var(--open); color: var(--open); }
+.chip.src { color: var(--muted); }
+.amount { font: 600 16px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.alloc { display: flex; height: 9px; border: 1px solid var(--ink); background: var(--paper); }
+.alloc .sold { background: var(--ink); }
+.alloc .left { background: repeating-linear-gradient(-45deg, var(--open) 0 3px, transparent 3px 6px); }
+.alloc-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.alloc-note b { color: var(--open); font-family: var(--mono); font-weight: 600; }
+.seen { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.seen .num { font-size: 13.5px; }
+.seen small { color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.status { height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); width: 100%; cursor: pointer; }
+.status[data-v="watching"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.status[data-v="contacted"] { border-color: var(--open); color: var(--open); font-weight: 600; }
+.more { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px 28px; padding-top: 12px; margin-top: 6px; border-top: 1px dashed var(--line); }
+.more h3 { margin: 0 0 6px; }
+.more p { margin: 0 0 12px; max-width: 65ch; }
+.more ul { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.why { flex-direction: row !important; flex-wrap: wrap; gap: 6px !important; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; font-size: 13.5px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-family: var(--mono); font-size: 13px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; font-size: 13.5px; }
+.note { width: 100%; min-height: 84px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); resize: vertical; }
+.saved { display: block; min-height: 1.3em; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.empty { padding: 28px 16px; color: var(--muted); max-width: 65ch; }
+.showmore { align-self: center; }
+
+/* sources */
+.sources h2 { margin: 0 0 10px; font: 700 20px/1.2 var(--display); font-stretch: 112%; }
+.sources ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); background: var(--surface); }
+.sources li { display: grid; grid-template-columns: 11rem 7rem minmax(0, 1fr); gap: 6px 16px; padding: 11px 16px; border-top: 1px solid var(--line); align-items: baseline; }
+.sources li:first-child { border-top: 0; }
+.sources strong { font-weight: 600; }
+.sources span { color: var(--muted); font-size: 13.5px; }
+.state { font: 600 11.5px/1.3 var(--display); font-stretch: 80%; letter-spacing: .07em; text-transform: uppercase; }
+.state.on { color: var(--open); }
+.state.off { color: var(--warn); }
+
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile:nth-child(3) { border-left: 0; }
+  .tile:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .deal { grid-template-columns: 3.4rem minmax(0, 1fr); }
+  .deal > .round, .deal > .seen, .deal > .status-cell, .more { grid-column: 2; }
+  .seen { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .more { grid-template-columns: minmax(0, 1fr); }
+  .sources li { grid-template-columns: minmax(0, 1fr); }
+  .stamp { text-align: left; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .name, .btn, .seg button { transition: color .12s, background-color .12s; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="mast">
+    <div>
+      <h1>Deal radar</h1>
+      <p>New startup raises from Form D private-round filings and funding news, ranked by how early you can still get in.</p>
+    </div>
+    <div class="stamp"><span class="label">Last scan</span><strong id="lastScan">Locked</strong><button class="btn ghost small" id="lockBtn" type="button" hidden>Lock</button></div>
+  </header>
+
+  <section class="tiles" aria-label="Summary">
+    <div class="tile is-open"><span class="label">Rounds still open</span><b id="tOpen">0</b><small>Filing shows unsold allocation</small></div>
+    <div class="tile is-open"><span class="label">Still unsold</span><b id="tLeft">$0</b><small>Across those open rounds</small></div>
+    <div class="tile"><span class="label">New this week</span><b id="tNew">0</b><small>Surfaced in the last 7 days</small></div>
+    <div class="tile"><span class="label">Pipeline</span><b id="tPipe">0</b><small id="pipeNote">Watching or reached out</small></div>
+  </section>
+
+  <section class="controls" aria-label="Filters">
+    <div class="ctl"><span class="label" id="viewLabel">Show</span>
+      <div class="seg" role="group" aria-labelledby="viewLabel">
+        <button type="button" data-view="all" aria-pressed="true">All</button>
+        <button type="button" data-view="open" aria-pressed="false">Still open</button>
+        <button type="button" data-view="pipeline" aria-pressed="false">My pipeline</button>
+      </div></div>
+    <label><span class="label">Stage</span>
+      <select class="field" id="fStage"><option value="">Any stage</option><option>Pre-seed</option><option>Seed</option><option>Series A</option><option>Later</option></select></label>
+    <label><span class="label">Source</span>
+      <select class="field" id="fSource"><option value="">Any source</option><option value="sec">SEC Form D</option><option value="news">Funding news</option></select></label>
+    <label><span class="label">Surfaced</span>
+      <select class="field" id="fDays"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="0">Any time</option></select></label>
+    <label><span class="label">Sort by</span>
+      <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Newest first</option><option value="left">Most left to buy</option><option value="small">Smallest round</option></select></label>
+    <label class="grow"><span class="label">Search</span>
+      <input class="field" id="fQ" type="search" placeholder="Company, sector, city, investor"></label>
+  </section>
+
+  <p class="count" id="count" role="status"></p>
+  <ol class="list" id="list"><li class="empty" id="loading">Enter the team passcode to load the deals.</li></ol>
+  <button class="btn ghost showmore" id="showMore" type="button" hidden>Show more</button>
+
+  <section class="sources" aria-label="Sources">
+    <h2>What this scans</h2>
+    <ul>
+      <li><strong>SEC Form D filings</strong><span class="state on">Scanned</span><span>The notice a private company files within 15 days of first taking money in a round. It is not a public-company report. It states how much is sold and how much is left, which is how a round shows as still open here.</span></li>
+      <li><strong>Funding news</strong><span class="state on">Scanned</span><span>Headlines from Google News (which carries FinSMEs, Tech.eu, EU-Startups and the trade press), TechCrunch and Crunchbase News. Company, amount and stage are read from the headline, so check the article.</span></li>
+      <li><strong>Daily refresh</strong><span class="state on">Automatic</span><span>A GitHub Action reruns the scanner every morning and commits the new deals. Companies stay listed for 45 days.</span></li>
+      <li><strong>Crunchbase</strong><span class="state off">Lookup only</span><span>The database is sold under licence. Each deal has a one-click Crunchbase search; a Crunchbase API key can be wired into the scanner.</span></li>
+      <li><strong>PitchBook</strong><span class="state off">Lookup only</span><span>Subscription data with no public feed. Each deal has a one-click PitchBook profile search.</span></li>
+      <li><strong>LinkedIn</strong><span class="state off">Lookup only</span><span>LinkedIn does not allow automated scanning. Each deal has one-click company and people searches.</span></li>
+    </ul>
+  </section>
+</div>
+
+<dialog class="gate" id="gate" aria-labelledby="gateTitle">
+  <h2 id="gateTitle">Deal radar</h2>
+  <p>This deal list is private. Enter the team passcode to open it.</p>
+  <form id="gateForm">
+    <label><span class="label">Your name, shown on notes you save</span>
+      <input class="field" id="who" type="text" maxlength="40" autocomplete="name"></label>
+    <label><span class="label">Team passcode</span>
+      <input class="field" id="pass" type="password" autocomplete="current-password" required></label>
+    <p class="msg" id="gateMsg" role="alert"></p>
+    <button class="btn" type="submit" id="gateBtn">Open</button>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+    return n;
+  };
+  const STATUS = [['', 'New'], ['watching', 'Watching'], ['contacted', 'Reached out'], ['passed', 'Passed']];
+  const SRC = { sec: 'SEC', news: 'News', web: 'Web', crunchbase: 'Crunchbase' };
+  const S = {
+    docs: [], deals: [], track: new Map(), loaded: false, canWrite: false, shared: false, key: '', who: '', loadedAt: 0,
+    f: { view: 'all', stage: '', source: '', days: '14', sort: 'signal', q: '' },
+    open: null, limit: 120, drafts: {}, pending: false,
+  };
+
+  // ---------- formatting
+  const today = () => new Date().toISOString().slice(0, 10);
+  const age = (d) => Math.max(0, Math.floor((Date.parse(today()) - Date.parse(d)) / 864e5));
+  const SYM = { USD: '$', EUR: '\u20AC', GBP: '\u00A3' };
+  const money = (n, cur) => {
+    if (!n) return '';
+    const s = SYM[cur] || '$';
+    if (n >= 1e9) return s + (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (n >= 1e6) return s + (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+    return s + Math.round(n / 1e3) + 'K';
+  };
+  const day = (d) => { const t = new Date(d + 'T00:00:00Z'); return isNaN(t) ? '' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+  const ago = (d) => { const a = age(d); return a === 0 ? 'today' : a === 1 ? 'yesterday' : a + ' days ago'; };
+  const str = (v, max = 200) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max);
+  const https = (u) => typeof u === 'string' && /^https:\/\//.test(u);
+  const slug = (name) => String(name).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ')
+    .replace(/[,.]?\s+(inc|incorporated|corp|corporation|co|company|ltd|limited|llc|plc|pbc|gmbh|sas|bv|ab)\.?$/i, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+
+  // ---------- scoring: how early and how reachable a round looks. Every point has a stated reason.
+  function score(d) {
+    let s = 0; const why = [];
+    const add = (n, t) => { s += n; why.push(t); };
+    if (d.open) add(30, 'Round still open');
+    if (d.open && d.target && d.remaining / d.target > 0.5) add(5, 'More than half still unsold');
+    if (d.stage === 'Pre-seed') add(25, 'Pre-seed size'); else if (d.stage === 'Seed') add(22, 'Seed size'); else if (d.stage === 'Series A') add(8, 'Series A');
+    const a = age(d.date);
+    if (a <= 3) add(20, 'Surfaced in the last 3 days'); else if (a <= 7) add(12, 'Surfaced this week'); else if (a <= 14) add(6, 'Surfaced in the last 2 weeks');
+    if (d.firstSale && age(d.firstSale) <= 21) add(10, 'First money in under 3 weeks ago');
+    if (d.yearInc && d.yearInc >= new Date().getUTCFullYear() - 2) add(8, 'Company under 3 years old');
+    if (d.sources.length > 1) add(6, 'Seen in more than one source');
+    return { score: Math.min(100, s), why };
+  }
+
+  // ---------- data: saved scan documents -> one row per company
+  function clean(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = str(raw.name, 80).trim(); const id = str(raw.id, 80) || slug(name);
+    const date = str(raw.date, 10);
+    if (!name || !id || !/^\d{4}-\d\d-\d\d$/.test(date)) return null;
+    const n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+    return {
+      id, name, date,
+      sources: (Array.isArray(raw.sources) ? raw.sources : []).map((s) => str(s, 12)).filter((s) => SRC[s]),
+      stage: str(raw.stage, 12), stageInferred: !!raw.stageInferred,
+      amount: n(raw.amount), target: n(raw.target), remaining: n(raw.remaining), currency: str(raw.currency, 3) || 'USD',
+      open: !!raw.open, firstSale: /^\d{4}-\d\d-\d\d$/.test(raw.firstSale) ? raw.firstSale : '',
+      sector: str(raw.sector, 60), location: str(raw.location, 60), yearInc: n(raw.yearInc),
+      investorCount: n(raw.investorCount), minInvestment: n(raw.minInvestment), amendment: !!raw.amendment,
+      investors: str(raw.investors, 160), summary: str(raw.summary, 300),
+      people: (Array.isArray(raw.people) ? raw.people : []).slice(0, 5).map((p) => ({ name: str(p && p.name, 60), role: str(p && p.role, 60) })).filter((p) => p.name),
+      links: (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && https(l.url)).slice(0, 6).map((l) => ({ label: str(l.label, 40) || 'Source', url: l.url })),
+    };
+  }
+  function rebuild() {
+    const byId = new Map();
+    const docs = [...S.docs].sort((a, b) => str(a.day).localeCompare(str(b.day)));
+    for (const doc of docs) for (const raw of Array.isArray(doc.deals) ? doc.deals : []) {
+      const d = clean(raw); if (!d) continue;
+      const prev = byId.get(d.id);
+      if (!prev) { byId.set(d.id, d); continue; }
+      // A filing's facts beat a headline's guesses; otherwise the newer sighting wins.
+      const base = prev.sources.includes('sec') && !d.sources.includes('sec') ? prev : d;
+      const other = base === d ? prev : d;
+      const links = [...base.links, ...other.links].filter((l, i, a) => a.findIndex((x) => x.url === l.url) === i).slice(0, 6);
+      byId.set(d.id, { ...base,
+        stage: other.stage && !other.stageInferred ? other.stage : base.stage,
+        stageInferred: other.stage && !other.stageInferred ? false : base.stageInferred,
+        summary: base.summary || other.summary, investors: base.investors || other.investors,
+        sector: base.sector || other.sector, location: base.location || other.location,
+        sources: [...new Set([...base.sources, ...other.sources])], links,
+        date: d.date > prev.date ? d.date : prev.date });
+    }
+    S.deals = [...byId.values()].map((d) => ({ ...d, ...score(d) }));
+  }
+  const statusOf = (id) => (S.track.get(id) || {}).status || '';
+
+  function visible() {
+    const f = S.f; const q = f.q.trim().toLowerCase();
+    const rows = S.deals.filter((d) => {
+      const st = statusOf(d.id);
+      if (f.view === 'open' && !d.open) return false;
+      if (f.view === 'pipeline') { if (st !== 'watching' && st !== 'contacted') return false; }
+      else if (+f.days && age(d.date) > +f.days) return false;
+      if (f.stage && d.stage !== f.stage) return false;
+      if (f.source && !d.sources.includes(f.source)) return false;
+      if (q && ![d.name, d.sector, d.location, d.investors, d.summary].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const size = (d) => d.target || d.amount || Infinity;
+    const by = {
+      signal: (a, b) => b.score - a.score || b.date.localeCompare(a.date),
+      new: (a, b) => b.date.localeCompare(a.date) || b.score - a.score,
+      left: (a, b) => b.remaining - a.remaining || b.score - a.score,
+      small: (a, b) => size(a) - size(b),
+    }[f.sort];
+    const passedLast = (a, b) => (statusOf(a.id) === 'passed') - (statusOf(b.id) === 'passed');
+    return rows.sort((a, b) => passedLast(a, b) || by(a, b) || a.name.localeCompare(b.name));
+  }
+
+  // ---------- rendering
+  function tiles() {
+    const win = S.deals.filter((d) => age(d.date) <= 30);
+    const open = win.filter((d) => d.open);
+    $('tOpen').textContent = open.length;
+    $('tLeft').textContent = money(open.reduce((t, d) => t + (d.currency === 'USD' ? d.remaining : 0), 0)) || '$0';
+    $('tNew').textContent = S.deals.filter((d) => age(d.date) <= 7).length;
+    let pipe = 0; for (const t of S.track.values()) if (t.status === 'watching' || t.status === 'contacted') pipe++;
+    $('tPipe').textContent = pipe;
+    const last = S.docs.map((d) => str(d.scannedAt, 30)).filter(Boolean).sort().pop();
+    const t = last ? new Date(last) : null;
+    $('lastScan').textContent = t && !isNaN(t) ? t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : S.loaded ? 'No scan yet' : 'Locked';
+  }
+
+  function lookups(d) {
+    const q = encodeURIComponent(d.name);
+    const out = d.links.map((l) => el('a', { href: l.url, target: '_blank', rel: 'noopener', text: l.label }));
+    out.push(el('a', { href: 'https://www.crunchbase.com/textsearch?q=' + q, target: '_blank', rel: 'noopener', text: 'Crunchbase' }));
+    out.push(el('a', { href: 'https://www.linkedin.com/search/results/companies/?keywords=' + q, target: '_blank', rel: 'noopener', text: 'LinkedIn' }));
+    out.push(el('a', { href: 'https://www.google.com/search?q=' + encodeURIComponent('site:pitchbook.com/profiles "' + d.name + '"'), target: '_blank', rel: 'noopener', text: 'PitchBook' }));
+    out.push(el('a', { href: 'https://www.google.com/search?q=' + encodeURIComponent('"' + d.name + '" funding'), target: '_blank', rel: 'noopener', text: 'Web' }));
+    return out;
+  }
+
+  function details(d) {
+    const facts = [];
+    const fact = (k, v) => { if (v) facts.push(el('dt', { text: k }), el('dd', { text: v })); };
+    fact('First sale', d.firstSale && day(d.firstSale) + ', ' + ago(d.firstSale));
+    fact('Investors so far', d.investorCount && String(d.investorCount));
+    fact('Minimum cheque', d.minInvestment && money(d.minInvestment, d.currency));
+    fact('Backers named', d.investors);
+    fact('Filing type', d.sources.includes('sec') && (d.amendment ? 'Amended Form D' : 'New Form D'));
+    const tr = S.track.get(d.id) || {};
+    const saved = el('span', { class: 'saved', role: 'status', text: tr.by ? 'Last saved by ' + tr.by : '' });
+    const note = el('textarea', { class: 'note', id: 'note-' + d.id, placeholder: 'Who to reach, what you learned, next step', disabled: !S.canWrite,
+      oninput: (e) => { S.drafts[d.id] = e.target.value; saved.textContent = ''; queueNote(d, saved); } });
+    note.value = S.drafts[d.id] != null ? S.drafts[d.id] : str(tr.note, 4000);
+    return el('div', { class: 'more', id: 'more-' + d.id },
+      el('div', null,
+        d.summary && el('p', { text: d.summary }),
+        el('h3', { class: 'label', text: 'Why it ranks ' + d.score }),
+        el('ul', { class: 'why' }, d.why.map((w) => el('li', { class: 'chip', text: w }))),
+        facts.length ? el('dl', { class: 'facts' }, facts) : null,
+        d.people.length ? [el('h3', { class: 'label', text: 'People on the filing' }),
+          el('ul', null, d.people.map((p) => el('li', null, el('a', { target: '_blank', rel: 'noopener', text: p.name,
+            href: 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(p.name + ' ' + d.name) }), p.role ? ' \u00B7 ' + p.role : '')))] : null),
+      el('div', null,
+        el('h3', { class: 'label', text: 'Look it up' }), el('div', { class: 'links' }, lookups(d)),
+        el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved));
+  }
+
+  function row(d) {
+    const st = statusOf(d.id);
+    const li = el('li', { class: 'deal' + (d.open ? ' has-open' : '') + (st === 'passed' ? ' is-passed' : ''), 'data-id': d.id });
+    const isOpen = S.open === d.id;
+    const toggle = el('button', { class: 'name', type: 'button', 'aria-expanded': isOpen ? 'true' : 'false', text: d.name, onclick: () => {
+      const now = toggle.getAttribute('aria-expanded') !== 'true';
+      const prev = S.open && S.open !== d.id && $('list').querySelector('.name[aria-expanded="true"]');
+      if (prev) prev.click();
+      toggle.setAttribute('aria-expanded', now ? 'true' : 'false');
+      S.open = now ? d.id : null;
+      const m = li.querySelector('.more');
+      if (now && !m) li.append(details(d)); else if (m) m.remove();
+    } });
+    const meta = [d.sector, d.location, d.yearInc ? 'founded ' + d.yearInc : ''].filter(Boolean).join(' \u00B7 ');
+    const size = d.target || d.amount;
+    const round = el('div', { class: 'round' },
+      el('div', { class: 'round-top' },
+        d.stage && el('span', { class: 'chip', title: d.stageInferred ? 'Estimated from the round size' : null, text: d.stage + (d.stageInferred ? ' est.' : '') }),
+        d.open && el('span', { class: 'chip open', text: 'Open' }),
+        el('span', { class: 'amount', text: d.amount ? money(d.amount, d.currency) + (d.sources.includes('sec') ? ' sold' : '') : size ? money(size, d.currency) + ' sought' : 'Amount not stated' })));
+    if (d.target) {
+      const pct = Math.max(2, Math.min(100, Math.round((d.amount / d.target) * 100)));
+      round.append(el('div', { class: 'alloc', role: 'img', 'aria-label': money(d.amount, d.currency) + ' sold of ' + money(d.target, d.currency) },
+        el('span', { class: 'sold', style: 'width:' + pct + '%' }), el('span', { class: 'left', style: 'width:' + (100 - pct) + '%' })));
+      round.append(d.remaining
+        ? el('p', { class: 'alloc-note' }, el('b', { text: money(d.remaining, d.currency) }), ' left of ' + money(d.target, d.currency))
+        : el('p', { class: 'alloc-note', text: 'Fully sold at ' + money(d.target, d.currency) }));
+    } else if (d.open) round.append(el('p', { class: 'alloc-note', text: 'No cap stated, still selling' }));
+    const select = el('select', { class: 'status', id: 'st-' + d.id, 'aria-label': 'Pipeline status for ' + d.name, 'data-v': st, disabled: !S.canWrite,
+      onchange: (e) => { e.target.setAttribute('data-v', e.target.value); saveTrack(d, { status: e.target.value }); tiles(); } },
+      STATUS.map(([v, t]) => el('option', { value: v, text: t })));
+    select.value = st;
+    li.append(
+      el('div', { class: 'score ' + (d.score >= 70 ? 'top' : d.score >= 45 ? 'mid' : ''), title: 'Signal score out of 100', text: String(d.score) }),
+      el('div', null, toggle, meta && el('p', { class: 'meta', text: meta })),
+      round,
+      el('div', { class: 'seen' }, el('span', { class: 'num', text: day(d.date) }), el('small', { text: ago(d.date) }),
+        el('span', { class: 'tags' }, d.sources.map((s) => el('span', { class: 'chip src', text: SRC[s] })))),
+      el('div', { class: 'status-cell' }, select));
+    if (isOpen) li.append(details(d));
+    return li;
+  }
+
+  function render(force) {
+    const list = $('list');
+    const a = document.activeElement;
+    if (!force && a && list.contains(a) && /TEXTAREA|SELECT/.test(a.tagName)) { S.pending = true; tiles(); return; }
+    S.pending = false;
+    tiles();
+    const rows = visible();
+    const shown = rows.slice(0, S.limit);
+    const refocus = a && list.contains(a) && a.classList.contains('name') ? a.closest('.deal').dataset.id : null;
+    if (!S.loaded) return;
+    if (!rows.length) {
+      list.replaceChildren(el('li', { class: 'empty', text: S.deals.length
+        ? 'No deals match these filters. Widen the date range or clear the search.'
+        : 'No deals are saved yet. The daily scan adds them each morning.' }));
+    } else list.replaceChildren(...shown.map(row));
+    if (refocus) { const b = list.querySelector('.deal[data-id="' + CSS.escape(refocus) + '"] .name'); if (b) b.focus(); }
+    $('count').textContent = rows.length ? shown.length + ' of ' + rows.length + ' deals' + (S.deals.length !== rows.length ? ', ' + S.deals.length + ' saved in total' : '') : '';
+    $('showMore').hidden = rows.length <= S.limit;
+  }
+  $('list').addEventListener('focusout', () => setTimeout(() => { if (S.pending) render(); }, 0));
+  $('showMore').addEventListener('click', () => { S.limit += 120; render(true); });
+
+  // ---------- filters
+  const setF = (k, v) => { S.f[k] = v; S.limit = 120; store.set(FILTERS, JSON.stringify(S.f)); render(true); };
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    setF('view', b.dataset.view);
+  }));
+  for (const [id, k] of [['fStage', 'stage'], ['fSource', 'source'], ['fDays', 'days'], ['fSort', 'sort']]) $(id).addEventListener('change', (e) => setF(k, e.target.value));
+  let qT; $('fQ').addEventListener('input', (e) => { clearTimeout(qT); qT = setTimeout(() => setF('q', e.target.value), 150); });
+  function applyFilters() {
+    $('fStage').value = S.f.stage; $('fSource').value = S.f.source; $('fDays').value = S.f.days; $('fSort').value = S.f.sort; $('fQ').value = S.f.q;
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.view === S.f.view ? 'true' : 'false'));
+  }
+
+  // ---------- server and browser storage
+  const KEY = 'radar.key', WHO = 'radar.who', LOCAL = 'radar.tracking', FILTERS = 'radar.filters';
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+    set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
+  };
+  async function api(path, opts = {}) {
+    const res = await fetch(path, { ...opts, headers: { 'x-radar-key': S.key, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(body.message || 'Request failed'); e.code = body.error || 'failed'; throw e; }
+    return body;
+  }
+
+  // ---------- pipeline status and notes: shared through the server when it has a store, else kept in this browser
+  const parseLocal = () => { try { return JSON.parse(store.get(LOCAL) || '{}') || {}; } catch { return {}; } };
+  async function loadTracking() {
+    let t;
+    try { t = await api('/api/tracking'); } catch (e) { if (e.code === 'passcode') throw e; t = null; }
+    S.shared = !!(t && t.shared); S.canWrite = !!t; S.loadedAt = Date.now();
+    const items = S.shared ? t.items : parseLocal();
+    S.track = new Map(Object.entries(items || {}).map(([id, v]) => [id, { status: str(v && v.status, 12), note: str(v && v.note, 4000), by: str(v && v.by, 40) }]));
+    $('pipeNote').textContent = !t ? 'Could not load the pipeline. Reload to retry.' : S.shared ? 'Shared with your team' : 'Saved in this browser only';
+  }
+  const chains = new Map(); const noteTimers = new Map();
+  function saveTrack(d, patch, savedEl) {
+    if (!S.canWrite) return;
+    const next = { ...(S.track.get(d.id) || {}), ...patch, by: S.who };
+    S.track.set(d.id, next);
+    const body = JSON.stringify({ id: d.id, name: d.name, status: str(next.status, 12), note: str(next.note, 4000), by: str(next.by, 40) });
+    const write = S.shared ? () => api('/api/tracking', { method: 'POST', body })
+      : async () => { store.set(LOCAL, JSON.stringify(Object.fromEntries(S.track))); };
+    const p = (chains.get(d.id) || Promise.resolve()).then(write)
+      .then(() => { if (savedEl) savedEl.textContent = 'Saved'; if (patch.note != null && S.drafts[d.id] === patch.note) delete S.drafts[d.id]; },
+        () => { if (savedEl) savedEl.textContent = 'Could not save. Check your connection and edit again.'; });
+    chains.set(d.id, p);
+  }
+  function queueNote(d, savedEl) {
+    clearTimeout(noteTimers.get(d.id));
+    noteTimers.set(d.id, setTimeout(() => { noteTimers.delete(d.id); saveTrack(d, { note: S.drafts[d.id] || '' }, savedEl); }, 900));
+  }
+  // Pick up a teammate's changes when you come back to the tab.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !S.shared || noteTimers.size || Date.now() - S.loadedAt < 60000) return;
+    try { await loadTracking(); render(); } catch { /* next visit */ }
+  });
+
+  // ---------- passcode gate
+  const GATE = { passcode: 'That passcode is not right.', setup: 'This site has no passcode yet. Add RADAR_PASSCODE in the Vercel project settings, then redeploy.' };
+  async function load() {
+    const data = await api('/api/deals');
+    S.docs = [{ day: 'all', scannedAt: data.scannedAt, deals: data.deals }];
+    S.loaded = true; rebuild();
+    await loadTracking();
+    $('lockBtn').hidden = false;
+    render(true);
+  }
+  function showGate(msg) {
+    $('gateMsg').textContent = msg || ''; $('who').value = S.who;
+    if (!$('gate').open) $('gate').showModal();
+    ($('who').value ? $('pass') : $('who')).focus();
+  }
+  $('gate').addEventListener('cancel', (e) => e.preventDefault());
+  $('gateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    S.key = $('pass').value; S.who = $('who').value.trim().slice(0, 40);
+    $('gateBtn').disabled = true; $('gateMsg').textContent = '';
+    try { await load(); store.set(KEY, S.key); store.set(WHO, S.who); $('pass').value = ''; $('gate').close(); }
+    catch (err) { $('gateMsg').textContent = GATE[err.code] || 'Could not reach the server. Try again.'; }
+    finally { $('gateBtn').disabled = false; }
+  });
+  $('lockBtn').addEventListener('click', () => {
+    store.set(KEY, ''); S.key = ''; S.docs = []; S.deals = []; S.track = new Map(); S.loaded = false; S.canWrite = false;
+    $('lockBtn').hidden = true; tiles();
+    $('list').replaceChildren(el('li', { class: 'empty', text: 'Enter the team passcode to load the deals.' })); $('count').textContent = ''; $('showMore').hidden = true;
+    showGate();
+  });
+
+  // ---------- start
+  (async () => {
+    try { Object.assign(S.f, JSON.parse(store.get(FILTERS) || '{}')); } catch { /* keep defaults */ }
+    applyFilters();
+    S.key = store.get(KEY); S.who = store.get(WHO);
+    if (!S.key) return showGate();
+    try { await load(); } catch (e) { showGate(e.code === 'passcode' ? 'Enter the team passcode again.' : GATE[e.code] || 'Could not reach the server. Try again.'); }
+  })();
+})();
+</script>
+</body>
+</html>
