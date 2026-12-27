@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Golden Gate Bridge at dusk, San Francisco">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#C9D6E6"/><stop offset=".55" stop-color="#F4D9C4"/><stop offset="1" stop-color="#FBB58A"/>
+ </linearGradient>
+ <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#9FB4C8"/><stop offset="1" stop-color="#5E7890"/>
+ </linearGradient>
+ <radialGradient id="sun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1180 430) scale(260)">
+  <stop offset="0" stop-color="#FFE3B8"/><stop offset=".25" stop-color="#FFC48E" stop-opacity=".8"/><stop offset="1" stop-color="#FFB27A" stop-opacity="0"/>
+ </radialGradient>
+ <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="640" fill="url(#sky)"/>
+<rect width="1600" height="640" fill="url(#sun)"/>
+<circle cx="1180" cy="430" r="38" fill="#FFE9C9" opacity=".9"/>
+<path d="M0,430 C180,360 330,330 520,372 C640,398 700,360 820,350 C980,338 1060,392 1180,398 C1320,404 1450,350 1600,372 V470 H0Z" fill="#A9B2C4"/>
+<path d="M330,470 C470,392 620,360 760,392 C840,410 900,430 960,470Z" fill="#7F8BA1"/>
+<path d="M1240,470 C1330,420 1460,388 1600,400 V470Z" fill="#8792A8"/>
+<rect y="462" width="1600" height="178" fill="url(#sea)"/>
+<g fill="#FFFFFF" opacity=".55" filter="url(#soft)">
+ <ellipse cx="420" cy="455" rx="380" ry="34"/><ellipse cx="1050" cy="470" rx="420" ry="30"/><ellipse cx="1500" cy="440" rx="260" ry="28"/>
+</g>
+<g fill="#B8432F"><rect x="743.0" y="150" width="10" height="490"/><rect x="767.0" y="150" width="10" height="490"/><rect x="743.0" y="150" width="34" height="7"/><rect x="743.0" y="220" width="34" height="7"/><rect x="743.0" y="300" width="34" height="7"/><rect x="743.0" y="375" width="34" height="7"/><rect x="743.0" y="438" width="34" height="7"/><rect x="1313.0" y="150" width="10" height="490"/><rect x="1337.0" y="150" width="10" height="490"/><rect x="1313.0" y="150" width="34" height="7"/><rect x="1313.0" y="220" width="34" height="7"/><rect x="1313.0" y="300" width="34" height="7"/><rect x="1313.0" y="375" width="34" height="7"/><rect x="1313.0" y="438" width="34" height="7"/><rect x="470" y="452" width="1150" height="12"/></g>
+<g fill="none" stroke="#B8432F" stroke-linecap="round"><path d="M760,168 Q1045.0,418 1330,168" stroke-width="5"/><path d="M470,446 Q615.0,386 760,168" stroke-width="5"/><path d="M1330,168 Q1475.0,382 1620,422" stroke-width="5"/>
+<path d="M774,180.0V452M789,192.1V452M804,203.6V452M819,214.4V452M834,224.5V452M849,233.9V452M864,242.6V452M879,250.6V452M894,257.9V452M909,264.5V452M924,270.5V452M939,275.7V452M954,280.3V452M969,284.1V452M984,287.3V452M999,289.7V452M1014,291.5V452M1029,292.6V452M1044,293.0V452M1059,292.7V452M1074,291.7V452M1089,290.0V452M1104,287.6V452M1119,284.6V452M1134,280.8V452M1149,276.4V452M1164,271.2V452M1179,265.4V452M1194,258.8V452M1209,251.6V452M1224,243.7V452M1239,235.1V452M1254,225.8V452M1269,215.8V452M1284,205.1V452M1299,193.7V452M1314,181.6V452M500,431.9V452M515,423.6V452M530,414.4V452M545,404.4V452M560,393.5V452M575,381.8V452M590,369.3V452M605,355.9V452M620,341.7V452M635,326.6V452M650,310.6V452M665,293.9V452M680,276.3V452M695,257.8V452M710,238.5V452M725,218.3V452M740,197.3V452M1344,188.3V452M1359,209.1V452M1374,228.9V452M1389,247.9V452M1404,265.9V452M1419,283.0V452M1434,299.1V452M1449,314.3V452M1464,328.6V452M1479,342.0V452M1494,354.4V452M1509,365.9V452M1524,376.4V452M1539,386.1V452M1554,394.8V452M1569,402.5V452M1584,409.4V452M1599,415.3V452" stroke-width="1.4" opacity=".85"/></g>
+<g fill="#B8432F" opacity=".25"><rect x="504" y="464" width="12" height="188"/><rect x="614" y="464" width="12" height="188"/></g>
+<g fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="2"><path d="M80,540 h180 M420,575 h260 M900,560 h140 M1200,600 h220 M600,615 h120"/></g>
+<g fill="#FFFFFF" opacity=".45" filter="url(#soft)"><ellipse cx="300" cy="520" rx="420" ry="40"/><ellipse cx="1350" cy="520" rx="360" ry="36"/></g>
+</svg>

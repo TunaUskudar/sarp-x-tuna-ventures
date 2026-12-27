@@ -65,6 +65,13 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 44px; 
 .hero h1 em { font-style: normal; color: var(--accent); }
 .hero p { font: 400 clamp(19px, 1.9vw, 24px)/1.4 var(--serif); max-width: 34ch; }
 .hero .cta { margin-top: 26px; }
+/* San Francisco banner behind the headline; the paper fades over its left side so the text stays readable. */
+.hero-bg { border-top: 1px solid var(--ink); background:
+  linear-gradient(90deg, rgba(249,249,249,.94) 0%, rgba(249,249,249,.78) 38%, rgba(249,249,249,.12) 72%, rgba(249,249,249,0) 100%),
+  url("/sf-banner.svg") center 62% / cover no-repeat, #F4D9C4; }
+.hero-bg .hero { min-height: clamp(360px, 42vw, 560px); }
+.hero-bg .hero > div { padding: clamp(22px, 2.4vw, 32px); border: 1px solid var(--ink); border-radius: 16px;
+  background: rgba(249,249,249,.86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
 /* bands */
 .band { background: var(--band); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: clamp(32px, 5vw, 64px) 0; }
@@ -206,6 +213,9 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 }
 @media (max-width: 760px) {
   .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-bg { background:
+    linear-gradient(180deg, rgba(249,249,249,.9) 0%, rgba(249,249,249,.82) 60%, rgba(249,249,249,.35) 100%),
+    url("/sf-banner.svg") 72% 70% / cover no-repeat, #F4D9C4; }
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scan { grid-template-columns: minmax(0, 1fr); }
   .scan-form { grid-template-columns: minmax(0, 1fr); }
@@ -240,13 +250,18 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     </div>
   </header>
 
-  <section class="hero" aria-label="Introduction">
-    <h1>Find the round <em>before everyone else.</em></h1>
-    <div>
-      <p>New pre-seed, seed and Series A raises from funding news, plus startups hiring their founding team on LinkedIn, ranked by how early they are.</p>
-      <a class="btn cta" href="#deals" id="heroOpen">View early rounds</a>
-    </div>
-  </section>
+</div>
+
+<div class="hero-bg">
+  <div class="wrap">
+    <section class="hero" aria-label="Introduction">
+      <h1>Find the round <em>before everyone else.</em></h1>
+      <div>
+        <p>New pre-seed, seed and Series A raises from funding news, plus startups hiring their founding team on LinkedIn, ranked by how early they are.</p>
+        <a class="btn cta" href="#deals" id="heroOpen">View early rounds</a>
+      </div>
+    </section>
+  </div>
 </div>
 
 <section class="band" aria-label="Summary">
