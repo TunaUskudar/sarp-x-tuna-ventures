@@ -293,7 +293,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       <label><span class="label">Surfaced</span>
         <select class="field" id="fDays"><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30" selected>Last 30 days</option><option value="0">Any time</option></select></label>
       <label><span class="label">Sort by</span>
-        <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Newest first</option><option value="small">Smallest round</option></select></label>
+        <select class="field" id="fSort"><option value="signal">Signal score</option><option value="new">Date, newest first</option><option value="old">Date, oldest first</option><option value="small">Smallest round</option></select></label>
       <label class="grow"><span class="label">Search</span>
         <input class="field" id="fQ" type="search" placeholder="Company, sector, city, investor"></label>
     </div>
@@ -466,6 +466,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     const by = {
       signal: (a, b) => b.score - a.score || b.date.localeCompare(a.date),
       new: (a, b) => b.date.localeCompare(a.date) || b.score - a.score,
+      old: (a, b) => a.date.localeCompare(b.date) || b.score - a.score,
       small: (a, b) => (a.amount || Infinity) - (b.amount || Infinity),
     }[f.sort] || ((a, b) => b.score - a.score);
     const passedLast = (a, b) => (statusOf(a.id) === 'passed') - (statusOf(b.id) === 'passed');
@@ -867,7 +868,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   (async () => {
     try { Object.assign(S.f, JSON.parse(store.get(FILTERS) || '{}')); } catch { /* keep defaults */ }
     if (!['all', 'early', 'pipeline'].includes(S.f.view)) S.f.view = 'all';
-    if (!['signal', 'new', 'small'].includes(S.f.sort)) S.f.sort = 'signal';
+    if (!['signal', 'new', 'old', 'small'].includes(S.f.sort)) S.f.sort = 'signal';
     if (S.f.source === 'sec') S.f.source = '';
     applyFilters();
     S.key = store.get(KEY); S.who = store.get(WHO);
