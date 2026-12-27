@@ -9,6 +9,7 @@ ranks them by how early they are, and lets the team share a pipeline status and 
 |---|---|
 | Funding news | Scanned daily. About a hundred Google News searches a day (by round type, sector, region and outlet, in short date windows) plus the feeds of the startup press. Company, amount, stage, backers, sector and location are read from the headline; feeds also give a one-line description. `scanner/news.mjs` holds the search list and the headline reader. |
 | LinkedIn | On demand. The **Scan LinkedIn** button on the site searches job posts for founding roles through [linkedinscraperapi.com](https://linkedinscraperapi.com). It runs only on a click: one API request per role, six roles at most. |
+| Deep research | On demand. The **Research** button in a company's details has Claude search the web and write a competitive brief (what the company does, founders, backers, a competitor table, market, risks, questions for the founder) with numbered sources. It runs only on a click, one company at a time, and a saved brief is never paid for twice. `api/research.js` holds the prompt. |
 | Crunchbase | Optional. With a paid Crunchbase API key the daily scan also pulls funding rounds. Without one, each deal has a one-click Crunchbase search. |
 | PitchBook | Not scanned (subscription data, no public feed). Each deal has a one-click profile search. |
 
@@ -22,6 +23,7 @@ public/index.html     the site (one page, no build step)
 api/deals.js          GET the deal list
 api/tracking.js       GET and POST pipeline status and notes
 api/linkedin.js       the on-demand LinkedIn scan
+api/research.js       the on-demand research brief (Claude API with web search)
 lib/                  passcode check, the Redis client and company-name ids
 data/deals.json       what the scanner found; not served as a static file
 scanner/scan.mjs      the scanner
@@ -39,7 +41,15 @@ scripts/dev.mjs       local preview server
    their own browser.
 4. For the LinkedIn scan, get an API key at linkedinscraperapi.com and add it as `LINKEDIN_API_KEY`.
    Without it the Scan button stays off. With Redis connected, what a scan finds is shared with the team.
-5. Redeploy so the variables take effect.
+5. For deep research, add an Anthropic API key as `ANTHROPIC_API_KEY`. Create the key in the
+   [Claude Console](https://platform.claude.com) (a separate account from claude.ai, billed by usage), and
+   turn on web search for the organization there. Without the key the Research button stays off. With Redis
+   connected, briefs are shared with the team; otherwise each brief stays in the browser that ran it.
+6. Redeploy so the variables take effect.
+
+A research run takes a few minutes, so `vercel.json` lets `api/research.js` run for up to 300 seconds.
+The brief is written by `claude-opus-5-6`, which needs the Anthropic organization's default 30-day data
+retention. If a safety check declines a request, the API retries it on another Claude model.
 
 On Vercel's Hobby plan a private repository deploys only commits authored by the account owner. The
 daily scan commits as the repository owner for that reason. A collaborator's commits need the owner to

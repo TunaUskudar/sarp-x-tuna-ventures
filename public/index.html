@@ -141,6 +141,30 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 .more label.label { display: block; margin-bottom: 10px; color: var(--muted); }
 .note { display: block; width: 100%; min-height: 104px; padding: 14px 16px; border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); resize: vertical; font: 400 17px/1.45 var(--serif); }
 .saved { display: block; min-height: 1.3em; margin-top: 6px; font-size: 13.5px; color: var(--muted); }
+.brief { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid var(--soft); min-width: 0; }
+.more p.brief-note { font-size: 16.5px; color: var(--muted); max-width: 68ch; margin-bottom: 16px; }
+.more p.brief-run { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font: 500 17px/1.4 var(--sans); overflow-wrap: anywhere; }
+.brief-run .dot { width: 8px; height: 8px; }
+.brief-body > h4 { margin: 28px 0 10px; font: 700 21px/1.2 var(--sans); }
+.brief-body > h4:first-child { margin-top: 8px; }
+.more .brief-body > p { font-size: 18px; line-height: 1.5; max-width: 72ch; margin-bottom: 14px; }
+.more .brief-body > ul, .more .brief-body > ol { display: block; list-style: disc; margin: 0 0 14px; padding-left: 24px; max-width: 72ch; }
+.more .brief-body > ol { list-style: decimal; }
+.brief-body { margin-bottom: 28px; }
+.brief-body li { font: 400 18px/1.5 var(--serif); margin-bottom: 6px; }
+.more .brief a { font-weight: inherit; }
+.brief-table { overflow-x: auto; margin: 0 0 18px; }
+.brief-table table { width: 100%; min-width: 640px; border-collapse: collapse; font: 400 16px/1.4 var(--serif); }
+.brief-table th, .brief-table td { padding: 11px 18px 11px 0; border-bottom: 1px solid var(--soft); text-align: left; vertical-align: top; }
+.brief-table th { border-bottom-color: var(--ink); font: 500 12.5px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.brief-table td:first-child { font: 600 15.5px/1.4 var(--sans); white-space: nowrap; }
+.cite { padding: 0 2px; font: 600 11.5px/1 var(--sans); color: var(--accent-ink); text-decoration: none; }
+.cite:hover { text-decoration: underline; }
+.more ol.brief-sources { display: block; list-style: decimal; columns: 2 22rem; column-gap: 48px; margin: 0 0 20px; padding-left: 26px; font: 400 14.5px/1.4 var(--sans); }
+.brief-sources li { margin-bottom: 7px; break-inside: avoid; overflow-wrap: anywhere; }
+.brief-sources small { color: var(--muted); }
+.brief-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.brief-foot span { font: 400 15px/1.4 var(--serif); color: var(--muted); }
 .empty { padding: 44px 0; font: 400 20px/1.45 var(--serif); color: var(--muted); max-width: 60ch; }
 .showmore { align-self: center; }
 
@@ -197,6 +221,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   .stamp div { text-align: left; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .brief-run .dot { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
   .btn, .seg button, .name, .links a, .status { transition: background-color .15s, color .15s, border-color .15s; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -282,6 +308,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     <ul>
       <li><strong>Funding news</strong><span class="state on">Scanned daily</span><span>Several hundred Google News searches a day, by round type, sector, region and outlet, plus the feeds of the startup press. Company, amount, stage and backers are read from the headline, so check the article before you act on one.</span></li>
       <li><strong>LinkedIn</strong><span class="state on">On demand</span><span>The Scan button looks for startups posting founding roles, through a third-party LinkedIn API. It runs only when one of you clicks it.</span></li>
+      <li><strong>Deep research</strong><span class="state on">On demand</span><span>The Research button in a company's details has Claude search the web and write a competitive brief: what the company does, founders, backers, competitors, market, risks and questions to ask, with its sources. It runs only when one of you clicks it.</span></li>
       <li><strong>Crunchbase</strong><span class="state off">Needs a key</span><span>Funding rounds join the daily scan once a Crunchbase API key is saved in the repository's secrets. Until then each deal has a one-click Crunchbase search.</span></li>
       <li><strong>PitchBook</strong><span class="state off">Lookup only</span><span>Subscription data with no public feed. Each deal has a one-click PitchBook profile search.</span></li>
       <li><strong>Daily refresh</strong><span class="state on">Automatic</span><span>A GitHub Action reruns the news scan every morning and commits the new deals. Companies stay listed for 45 days.</span></li>
@@ -328,6 +355,8 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     docs: [], deals: [], track: new Map(), loaded: false, canWrite: false, shared: false, key: '', who: '', loadedAt: 0,
     f: { view: 'all', stage: '', sector: '', source: '', days: '30', sort: 'signal', q: '' },
     open: null, limit: 120, drafts: {}, pending: false,
+    // Deep research: which companies have a brief, the briefs opened so far, and runs in progress.
+    rs: { ok: false, configured: false, shared: false, index: new Map(), briefs: new Map(), running: new Map(), errors: new Map(), missing: new Set() },
   };
 
   // ---------- formatting
@@ -487,7 +516,87 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
         facts.length ? el('dl', { class: 'facts' }, facts) : null),
       el('div', null,
         el('h3', { class: 'label', text: 'Look it up' }), el('div', { class: 'links' }, lookups(d)),
-        el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved));
+        el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved),
+      researchBox(d));
+  }
+
+  // ---------- deep research brief: a small markdown reader, then the box in a company's details
+  function inline(text, sources) {
+    const out = []; const re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[\^(\d+)\]/g;
+    let i = 0; let m;
+    while ((m = re.exec(text))) {
+      if (m.index > i) out.push(text.slice(i, m.index));
+      if (m[1] != null) out.push(el('strong', null, inline(m[1], sources)));
+      else if (m[2] != null) out.push(el('a', { href: m[3], target: '_blank', rel: 'noopener', text: m[2] }));
+      else { const s = sources[+m[4] - 1]; if (s) out.push(el('sup', null, el('a', { class: 'cite', href: s.url, target: '_blank', rel: 'noopener', title: s.title, 'aria-label': 'Source ' + m[4] + ': ' + s.title, text: m[4] }))); }
+      i = re.lastIndex;
+    }
+    if (i < text.length) out.push(text.slice(i));
+    return out;
+  }
+  function mdTable(rows, sources) {
+    const cells = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const body = rows.filter((r) => !/^\|[\s:|-]+$/.test(r)).map(cells);
+    const head = body.shift() || [];
+    return el('div', { class: 'brief-table', tabindex: '0', role: 'group', 'aria-label': 'Competitors table' }, el('table', null,
+      el('thead', null, el('tr', null, head.map((c) => el('th', { scope: 'col' }, inline(c, sources))))),
+      el('tbody', null, body.map((r) => el('tr', null, r.map((c) => el('td', null, inline(c, sources))))))));
+  }
+  function md(text, sources) {
+    const out = []; const lines = String(text).split('\n'); let para = [];
+    const flush = () => { if (para.length) { out.push(el('p', null, inline(para.join(' '), sources))); para = []; } };
+    const item = (l) => l.trim().match(/^([-*\u2022]|\d+[.)])\s+(.*)$/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim(); let m;
+      if (!line || /^-{3,}$/.test(line)) { flush(); continue; }
+      if ((m = line.match(/^#{1,4}\s+(.*)$/))) { flush(); out.push(el('h4', null, inline(m[1].replace(/\*\*/g, ''), sources))); continue; }
+      if (line.startsWith('|')) {
+        flush(); const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(lines[i++].trim());
+        i--; out.push(mdTable(rows, sources)); continue;
+      }
+      if ((m = item(line))) {
+        flush(); const ordered = /\d/.test(m[1]); const items = [];
+        while (i < lines.length && (m = item(lines[i]))) { items.push(el('li', null, inline(m[2], sources))); i++; }
+        i--; out.push(el(ordered ? 'ol' : 'ul', ordered ? { start: String(parseInt(item(line)[1], 10)) } : null, items)); continue;
+      }
+      para.push(line);
+    }
+    flush();
+    return out;
+  }
+  function researchBox(d) {
+    const R = S.rs; const run = R.running.get(d.id); const brief = R.briefs.get(d.id); const err = R.errors.get(d.id);
+    const box = el('section', { class: 'brief', id: 'rs-' + d.id, 'aria-label': 'Deep research on ' + d.name }, el('h3', { class: 'label', text: 'Deep research' }));
+    const button = (text, refresh, ghost) => el('button', { class: 'btn small' + (ghost ? ' ghost' : ''), type: 'button', disabled: !R.configured, text, onclick: () => runResearch(d, refresh) });
+    const off = !R.ok ? 'Deep research could not be reached. Reload to retry.' : R.configured ? '' : 'Not connected yet. Add ANTHROPIC_API_KEY in the Vercel project settings, then redeploy.';
+    if (run) {
+      box.append(
+        el('p', { class: 'brief-run', role: 'status' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { id: 'rsl-' + d.id, text: run.text })),
+        el('p', { class: 'brief-note', text: 'Claude is searching the web and writing the brief. This usually takes a few minutes, and you can keep using the list while it runs.' }));
+      return box;
+    }
+    if (brief) {
+      const src = Array.isArray(brief.sources) ? brief.sources : [];
+      const when = new Date(brief.at);
+      const meta = ['Researched ' + (isNaN(when) ? '' : when.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + (brief.by ? ' by ' + brief.by : ''),
+        brief.searches ? brief.searches + (brief.searches === 1 ? ' search' : ' searches') : '', src.length ? src.length + (src.length === 1 ? ' source' : ' sources') : '',
+        brief.partial ? 'Cut short, so it may be incomplete' : ''].filter(Boolean).join(' \u00B7 ');
+      box.append(el('div', { class: 'brief-body' }, md(brief.text, src)));
+      if (src.length) box.append(el('h3', { class: 'label', text: 'Sources' }),
+        el('ol', { class: 'brief-sources' }, src.map((s) => el('li', null, el('a', { href: s.url, target: '_blank', rel: 'noopener', text: s.title }), ' ', el('small', { text: hostOf(s.url) })))));
+      box.append(el('div', { class: 'brief-foot' }, button('Research again', true, true), el('span', { text: meta + '. Written by AI from public pages, so check the sources before you rely on a claim.' })));
+    } else if (R.shared && R.index.has(d.id) && !R.missing.has(d.id)) {
+      box.append(el('p', { class: 'brief-note', text: 'Loading the saved brief.' }));
+      openBrief(d);
+      return box;
+    } else {
+      box.append(
+        el('p', { class: 'brief-note', text: 'Have Claude research ' + d.name + ' on the web and write a competitive brief: what it does, founders, backers, competitors, market, risks and questions to ask. It takes a few minutes and uses your Anthropic API credits each time.' }),
+        el('div', { class: 'brief-foot' }, button('Research ' + (d.name.length > 24 ? 'this company' : d.name), false, false)));
+    }
+    if (err || off) box.append(el('p', { class: 'brief-note', role: err ? 'alert' : null, text: err || off }));
+    return box;
   }
 
   function row(d) {
@@ -509,6 +618,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       d.stage && el('span', { title: d.stageInferred ? 'Estimated from the round size' : null, text: d.stage + (d.stageInferred ? ' est.' : '') }),
       d.tier > 0 && el('span', { class: 'is-open', text: 'Top-tier backer' }),
       d.roles.length > 0 && el('span', { class: 'is-open', text: 'Hiring' }),
+      S.rs.index.has(d.id) && el('span', { class: 'is-open researched', text: 'Researched' }),
       ...d.sources.map((x) => el('span', { text: SRC[x] })),
     ].filter(Boolean);
     const eyebrow = el('p', { class: 'eyebrow' }, tags.flatMap((t, i) => (i ? [el('span', { class: 'dot', 'aria-hidden': 'true' }), t] : [t])));
@@ -620,7 +730,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     const data = await api('/api/deals');
     S.docs = [{ scannedAt: data.scannedAt, deals: data.deals }, { deals: [] }];
     S.loaded = true;
-    await Promise.all([loadTracking(), loadSignals()]);
+    await Promise.all([loadTracking(), loadSignals(), loadResearch()]);
     rebuild();
     $('lockBtn').hidden = false;
     render(true);
@@ -656,6 +766,74 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     finally { $('scanBtn').disabled = false; }
   });
 
+  // ---------- deep research: spends Claude API usage only on a click, one company at a time
+  const BRIEFS = 'radar.research';
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const localBriefs = () => { try { const v = JSON.parse(store.get(BRIEFS) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+  async function loadResearch() {
+    let t; try { t = await api('/api/research'); } catch (e) { if (e.code === 'passcode') throw e; t = null; }
+    const R = S.rs; R.ok = !!t; R.configured = !!(t && t.configured); R.shared = !!(t && t.shared);
+    if (!R.shared) R.briefs = new Map(Object.entries(localBriefs()).filter(([, b]) => b && typeof b.text === 'string'));
+    R.index = new Map(R.shared ? Object.entries(t.index || {}) : [...R.briefs].map(([id, b]) => [id, { at: b.at, by: b.by }]));
+  }
+  function keepBrief(brief, shared) {
+    const R = S.rs;
+    if (!brief || typeof brief.text !== 'string' || !brief.id) return;
+    R.briefs.set(brief.id, brief); R.index.set(brief.id, { at: brief.at, by: brief.by }); R.missing.delete(brief.id);
+    // Without a shared store the newest briefs stay in this browser.
+    if (!shared) store.set(BRIEFS, JSON.stringify(Object.fromEntries([...R.briefs].sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).slice(0, 20))));
+  }
+  function redraw(id) {
+    const box = $('rs-' + id); const d = S.deals.find((x) => x.id === id);
+    if (box && d) box.replaceWith(researchBox(d));
+    // Mark the row as researched without redrawing the list under the reader.
+    const brow = S.rs.index.has(id) && $('list').querySelector('.deal[data-id="' + CSS.escape(id) + '"] .eyebrow');
+    if (brow && !brow.querySelector('.researched')) brow.append(el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { class: 'is-open researched', text: 'Researched' }));
+  }
+  const opening = new Set();
+  async function openBrief(d) {
+    if (opening.has(d.id)) return;
+    opening.add(d.id);
+    try { const r = await api('/api/research?id=' + encodeURIComponent(d.id)); S.rs.briefs.set(d.id, r.brief); }
+    catch { S.rs.missing.add(d.id); S.rs.errors.set(d.id, 'The saved brief could not be loaded.'); }
+    finally { opening.delete(d.id); redraw(d.id); }
+  }
+  async function runResearch(d, refresh) {
+    const R = S.rs;
+    if (R.running.has(d.id)) return;
+    const run = { text: 'Starting research on ' + d.name }; R.running.set(d.id, run); R.errors.delete(d.id); redraw(d.id);
+    const facts = { round: [d.stage, d.amount && money(d.amount, d.currency)].filter(Boolean).join(', '), investors: d.investors, sector: d.sector, location: d.location,
+      summary: d.summary, about: d.about, roles: d.roles.join(', '), outlets: d.links.map((l) => l.label).join(', '), date: d.date, links: d.links.map((l) => l.url) };
+    try {
+      const res = await fetch('/api/research', { method: 'POST', headers: { 'x-radar-key': S.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: d.id, name: d.name, by: S.who, refresh: !!refresh, facts }) });
+      if (!res.ok || !res.body || (res.headers.get('content-type') || '').includes('application/json')) {
+        // A saved brief or a refusal comes back as one JSON answer.
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.brief) { const e = new Error(body.message || 'The research failed. Try again.'); e.code = body.error; throw e; }
+        keepBrief(body.brief, true);
+      } else {
+        // A new run streams one JSON line per step, ending with the brief.
+        const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let got = false;
+        for (;;) {
+          const { value, done } = await reader.read();
+          buf += dec.decode(value || new Uint8Array(), { stream: !done });
+          const lines = buf.split('\n'); buf = done ? '' : lines.pop();
+          for (const line of lines) {
+            let m; try { m = JSON.parse(line); } catch { continue; }
+            if (m.type === 'status') { run.text = String(m.text); const s = $('rsl-' + d.id); if (s) s.textContent = run.text; }
+            else if (m.type === 'done') { keepBrief(m.brief, !!m.shared); got = true; }
+            else if (m.type === 'error') throw new Error(m.message || 'The research failed. Try again.');
+          }
+          if (done) break;
+        }
+        if (!got) throw new Error(R.shared ? 'The connection dropped before the brief arrived. Open this company again in a few minutes to see whether it was saved.' : 'The connection dropped before the brief arrived. Run it again.');
+      }
+    } catch (e) {
+      R.errors.set(d.id, e.code === 'passcode' ? 'Enter the team passcode again.' : e.message || 'The research failed. Try again.');
+    } finally { R.running.delete(d.id); redraw(d.id); }
+  }
+
   function showGate(msg) {
     $('gateMsg').textContent = msg || ''; $('who').value = S.who;
     if (!$('gate').open) $('gate').showModal();
@@ -671,7 +849,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     finally { $('gateBtn').disabled = false; }
   });
   $('lockBtn').addEventListener('click', () => {
-    store.set(KEY, ''); S.key = ''; S.docs = []; S.deals = []; S.track = new Map(); S.loaded = false; S.canWrite = false;
+    store.set(KEY, ''); S.key = ''; S.docs = []; S.deals = []; S.track = new Map(); S.loaded = false; S.canWrite = false; S.rs.briefs = new Map(); S.rs.index = new Map();
     $('lockBtn').hidden = true; tiles();
     $('list').replaceChildren(el('li', { class: 'empty', text: 'Enter the team passcode to load the deals.' })); $('count').textContent = ''; $('showMore').hidden = true;
     showGate();
