@@ -593,7 +593,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
     fact('Hiring on LinkedIn', d.roles.join(', '));
     const tr = S.track.get(d.id) || {};
     const saved = el('span', { class: 'saved', role: 'status', text: tr.by ? 'Last saved by ' + tr.by : '' });
-    const note = el('textarea', { class: 'note', id: 'note-' + d.id, placeholder: 'Who to reach, what you learned, next step', disabled: !S.canWrite,
+    const note = el('textarea', { class: 'note', maxlength: 4000, id: 'note-' + d.id, placeholder: 'Who to reach, what you learned, next step', disabled: !S.canWrite,
       oninput: (e) => { S.drafts[d.id] = e.target.value; saved.textContent = ''; queueNote(d, saved); } });
     note.value = S.drafts[d.id] != null ? S.drafts[d.id] : str(tr.note, 4000);
     return el('div', { class: 'more', id: 'more-' + d.id },
@@ -606,7 +606,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
       el('div', null,
         el('h3', { class: 'label', text: 'Look it up' }), el('div', { class: 'links' }, lookups(d)),
         shortlistBox(d),
-        el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved),
+        el('label', { class: 'label', for: 'note-' + d.id, text: 'Your notes' }), note, saved, ...originals(tr)),
       researchBox(d));
   }
 
@@ -808,7 +808,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
   function fdetails(p) {
     const tr = S.track.get(p.id) || {};
     const saved = el('span', { class: 'saved', role: 'status', text: tr.by ? 'Last saved by ' + tr.by : '' });
-    const note = el('textarea', { class: 'note', id: 'note-' + p.id, placeholder: 'What they are building, who can introduce you, next step', disabled: !S.canWrite,
+    const note = el('textarea', { class: 'note', maxlength: 4000, id: 'note-' + p.id, placeholder: 'What they are building, who can introduce you, next step', disabled: !S.canWrite,
       oninput: (e) => { S.drafts[p.id] = e.target.value; saved.textContent = ''; queueNote(p, saved); } });
     note.value = S.drafts[p.id] != null ? S.drafts[p.id] : str(tr.note, 4000);
     const facts = [['Role', p.title + (p.company ? ' at ' + p.company : '')], ['Started', monthName(p.started)], ['Studied at', p.schools.join(', ')], ['Based in', p.location], ['First listed here', day(p.seen)]]
@@ -824,7 +824,7 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
           el('a', { href: p.url, target: '_blank', rel: 'noopener', text: 'LinkedIn profile' }),
           el('a', { href: 'https://www.google.com/search?q=' + q + '+founder', target: '_blank', rel: 'noopener', text: 'Google' }),
           el('a', { href: 'https://news.google.com/search?q=' + q, target: '_blank', rel: 'noopener', text: 'News' })),
-        el('label', { class: 'label', for: 'note-' + p.id, text: 'Your notes' }), note, saved));
+        el('label', { class: 'label', for: 'note-' + p.id, text: 'Your notes' }), note, saved, ...originals(tr)));
   }
   function frow(p) {
     const st = statusOf(p.id);
@@ -963,36 +963,113 @@ h2 { font: 800 clamp(34px, 4.8vw, 60px)/1.1 var(--sans); letter-spacing: .01em; 
 
   // ---------- pipeline status and notes: shared through the server when it has a store, else kept in this browser
   const parseLocal = () => { try { return JSON.parse(store.get(LOCAL) || '{}') || {}; } catch { return {}; } };
-  async function loadTracking() {
-    let t;
-    try { t = await api('/api/tracking'); } catch (e) { if (e.code === 'passcode') throw e; t = null; }
-    S.shared = !!(t && t.shared); S.canWrite = !!t; S.loadedAt = Date.now();
-    const items = S.shared ? t.items : parseLocal();
-    S.track = new Map(Object.entries(items || {}).map(([id, v]) => [id, { status: str(v && v.status, 12), note: str(v && v.note, 4000), by: str(v && v.by, 40) }]));
-    $('pipeNote').textContent = !t ? 'Could not load the pipeline. Reload to retry.' : S.shared ? 'Shared with your team' : 'Saved in this browser only';
+  const chains = new Map();
+  const noteTimers = new Map();
+  const originals = item => (item.originals || []).map(original => el('p', {
+    class: 'brief-note', text: 'Original browser record · ' + (original.by || 'Team') + ' · ' +
+      (original.status || 'New') + (original.note ? ' · ' + original.note : '')
+  }));
+
+  async function migrateLocal() {
+    const legacy = store.get(LOCAL);
+    if (!legacy || legacy === store.get('radar.tracking.imported')) return;
+    const records = JSON.parse(legacy);
+    for (const [id, item] of Object.entries(records)) {
+      if (!item || (!item.note && !item.status)) continue;
+      const r = await api('/api/tracking', { method: 'POST', body: JSON.stringify({
+        id, by: item.by || S.who, name: item.name || '', note: item.note || '',
+        status: item.status || '', importLocal: true
+      }) });
+      if (!r.ok) throw new Error('Browser import is waiting for the shared store.');
+    }
+    // Leave LOCAL untouched as a backup. The server deduplicates interrupted imports.
+    store.set('radar.tracking.imported', legacy);
   }
-  const chains = new Map(); const noteTimers = new Map();
+
+  async function loadTracking() {
+    let t = null;
+    try {
+      t = await api('/api/tracking');
+      if (t.shared && store.get(LOCAL) && store.get(LOCAL) !== store.get('radar.tracking.imported')) {
+        await migrateLocal();
+        t = await api('/api/tracking');
+      }
+    } catch (e) {
+      if (e.code === 'passcode') throw e;
+      S.canWrite = false;
+      $('pipeNote').textContent = 'Could not sync. Your saved records are kept. Reload to retry.';
+      return;
+    }
+    S.shared = t.shared; S.canWrite = true;
+    S.track = new Map(Object.entries(S.shared ? t.items : parseLocal()));
+    $('pipeNote').textContent = S.shared ? 'Shared with your team' : 'Saved in this browser only';
+  }
+
+  let editVersion = 0;
   function saveTrack(d, patch, savedEl) {
     if (!S.canWrite) return;
-    const next = { ...(S.track.get(d.id) || {}), ...patch, by: S.who };
+    editVersion++;
+    const previous = S.track.get(d.id) || { note: '', status: '' };
+    const next = { ...previous, ...patch, by: S.who };
     S.track.set(d.id, next);
-    const body = JSON.stringify({ id: d.id, name: d.name, status: str(next.status, 12), note: str(next.note, 4000), by: str(next.by, 40) });
-    const write = S.shared ? () => api('/api/tracking', { method: 'POST', body })
-      : async () => { store.set(LOCAL, JSON.stringify(Object.fromEntries(S.track))); };
-    const p = (chains.get(d.id) || Promise.resolve()).then(write)
-      .then(() => { if (savedEl) savedEl.textContent = 'Saved'; if (patch.note != null && S.drafts[d.id] === patch.note) delete S.drafts[d.id]; },
-        () => { if (savedEl) savedEl.textContent = 'Could not save. Check your connection and edit again.'; });
-    chains.set(d.id, p);
+    const edit = { id: d.id, name: d.name, by: S.who, ...patch };
+    if (patch.note != null) edit.baseNote = previous.note || '';
+    const write = async () => {
+      if (S.shared) {
+        const r = await api('/api/tracking', { method: 'POST', body: JSON.stringify(edit) });
+        if (!r.ok) throw new Error('Shared storage is unavailable.');
+        if (S.track.get(d.id) === next) S.track.set(d.id, r.item);
+      } else {
+        localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(S.track)));
+      }
+      if (savedEl) savedEl.textContent = 'Saved';
+      if (patch.note != null && S.drafts[d.id] === patch.note) delete S.drafts[d.id];
+    };
+    const chain = (chains.get(d.id) || Promise.resolve()).then(write).catch(async e => {
+      if (S.track.get(d.id) === next) S.track.set(d.id, previous);
+      const error = savedEl || $('pipeNote');
+      error.textContent = e.message || 'Could not save. Please retry.';
+      if (e.code === 'conflict') {
+        const t = await api('/api/tracking').catch(() => null);
+        if (t?.items?.[d.id]) {
+          S.track.set(d.id, t.items[d.id]);
+          error.textContent = 'Your draft is unsaved. Current team note: ' + (t.items[d.id].note || '(empty)') +
+            '. Compare both, then edit your draft to save.';
+        }
+      }
+      tiles();
+    }).finally(() => { if (chains.get(d.id) === chain) chains.delete(d.id); });
+    chains.set(d.id, chain);
   }
   function queueNote(d, savedEl) {
     clearTimeout(noteTimers.get(d.id));
     noteTimers.set(d.id, setTimeout(() => { noteTimers.delete(d.id); saveTrack(d, { note: S.drafts[d.id] || '' }, savedEl); }, 900));
   }
-  // Pick up a teammate's changes when you come back to the tab.
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || !S.shared || noteTimers.size || Date.now() - S.loadedAt < 60000) return;
-    try { await loadTracking(); render(); } catch { /* next visit */ }
-  });
+
+  let refreshing = false;
+  function editing() {
+    return chains.size || noteTimers.size || Object.keys(S.drafts).length ||
+      document.activeElement?.matches('textarea');
+  }
+  async function refreshTracking() {
+    if (!S.key || !S.shared || document.hidden || refreshing || editing()) return;
+    const version = editVersion, key = S.key;
+    refreshing = true;
+    try {
+      const t = await api('/api/tracking');
+      if (!t.shared) throw new Error('Shared storage unavailable');
+      if (S.key !== key || version !== editVersion || editing()) return;
+      const entries = Object.entries(t.items);
+      if (JSON.stringify([...S.track]) !== JSON.stringify(entries)) {
+        S.track = new Map(entries); render();
+      }
+      $('pipeNote').textContent = 'Shared with your team';
+    } catch { $('pipeNote').textContent = 'Sync paused. Reconnecting…'; }
+    finally { refreshing = false; }
+  }
+  setInterval(refreshTracking, 10000);
+  document.addEventListener('visibilitychange', refreshTracking);
+  window.addEventListener('focus', refreshTracking);
 
   // ---------- passcode gate
   const GATE = { passcode: 'That passcode is not right.', setup: 'This site has no passcode yet. Add RADAR_PASSCODE in the Vercel project settings, then redeploy.' };
